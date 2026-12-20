@@ -4,6 +4,7 @@ let current: number[]=[]
 let active=false
 let identity={gpu:'',profile:''}
 export function beginSamples(gpu:string, profile:string){
+  since=Date.now();issue=''
   current=[]
   identity={gpu,profile}
   active=true
@@ -27,9 +28,11 @@ export function sessions():Summary[]{
   }catch{}
   return []
 }
-export function endSamples(){
+export function endSamples(failed=false){
   if(!active)return
   active=false
+  try{localStorage.setItem("ns.minutes",String(elapsed()+Math.max(0,Date.now()-since)/60000));if(failed)localStorage.setItem("ns.crash",issue||"Причина не определена. Открой журнал последнего запуска.")
+    else localStorage.removeItem("ns.crash")}catch{}
   const row=summary()
   current=[]
   if(row)try{localStorage.setItem(key,JSON.stringify([row,...sessions()].slice(0,10)))}catch{}
@@ -46,4 +49,31 @@ export function advice(row:Summary|undefined, target:number, memory:string, limi
     tips.push('Медиана ниже цели. Попробуй Boost и сравни тот же маршрут при том же разрешении.')
   if(!tips.length)tips.push('По доступным отчётам цель достигнута. Короткие рывки могут не попасть в журнал.')
   return tips
+}
+
+let since=0
+let issue=''
+export function classify(line:string){
+  if(/out of (video )?memory|E_OUTOFMEMORY|allocation failed/i.test(line))return 'Не хватило памяти. Проверь VRAM Guard и снизь качество текстур.'
+  if(/DXGI_ERROR_DEVICE_(HUNG|REMOVED|RESET)|device lost/i.test(line))return 'Графическое устройство перестало отвечать. Проверь драйвер и отключи генерацию кадров для теста.'
+  if(/missing dll|dll not found|failed to load .*\.dll/i.test(line))return 'Не удалось загрузить библиотеку. Проверь компоненты в разделе «Система».'
+  if(/access denied|permission denied/i.test(line))return 'Отказано в доступе. Проверь права на папку данных.'
+  return ''
+}
+export function observeLog(text:string){
+  if(active)issue=classify(text)||issue
+}
+export function elapsed(){
+  try{return Math.max(0,Number(localStorage.getItem('ns.minutes'))||0)}catch{return 0}
+}
+export function crashHint(){
+  try{return localStorage.getItem('ns.crash')||''}catch{return ''}
+}
+export function comparison(rows:Summary[]){
+  const last=rows[0]
+  if(!last||last.count<3)return ''
+  const previous=rows.slice(1).find(r=>r.gpu===last.gpu&&r.count>=3)
+  if(!previous)return ''
+  const delta=last.median-previous.median
+  return 'Две последние сопоставимые сессии на этой видеокарте · '+previous.median.toFixed(1)+' → '+last.median.toFixed(1)+' FPS ('+(delta>0?'+':'')+delta.toFixed(1)+'). Сравнение медиан, сцены могут различаться.'
 }

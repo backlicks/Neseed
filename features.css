@@ -28,3 +28,4 @@
 #ne-tools #opt-data b{font-size:21px}
 #ne-tools #opt-plan .ne-card{font-size:14px;padding:8px 14px}
 #ne-tools #opt-plan .ne-row{margin:5px 0}
+#ne-tools textarea{width:100%;box-sizing:border-box;border:1px solid #37557d;background:#081427;color:#c1ddff;border-radius:10px;padding:10px;resize:vertical}#ne-tools nav button:last-child{white-space:nowrap}#ne-tools #use-code[hidden]{display:none}

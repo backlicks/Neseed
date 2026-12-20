@@ -1,8 +1,9 @@
+import { currentFit } from './vram-fit'
 import { invoke } from '@tauri-apps/api/core'
 import { backupSaves,currentSaves,listSaveBackups } from './api/saves'
 import { state } from './state'
 import { esc } from './ui'
-import { sessions } from './smart'
+import { sessions, comparison, elapsed, crashHint } from './smart'
 
 const key='neseed.dailyBackup'
 let verdict='',checking=false
@@ -13,6 +14,18 @@ export function due(slots:number,newest:number|null,backups:{created:number}[],n
   return !latest || (now-latest>=86400 && (newest===null || newest>latest))
 }
 export async function protectProgress(dir:string){
+  if(guardEnabled() && state.settingsLoaded && state.hardware?.vramBytes){
+    const fit=currentFit()
+    if(fit.verdict==='over'){
+      const box=document.createElement('dialog')
+      box.id='ne-tools'
+      box.innerHTML='<form method="dialog"><h2>VRAM Guard</h2><p>Оценка '+fit.estimated_gb.toFixed(1)+' ГБ превышает бюджет '+fit.budget_gb.toFixed(1)+' ГБ. Можно снизить расход через ⚡ → Оптимизация → VRAM Guard.</p><button value="stop" autofocus>Назад</button> <button value="play">Всё равно запустить</button></form>'
+      document.body.append(box)
+      const ok=await new Promise<boolean>(resolve=>{box.onclose=()=>resolve(box.returnValue==='play');box.showModal()})
+      box.remove()
+      if(!ok)throw new Error('Запуск отменён. Измени настройки видеопамяти.')
+    }
+  }
   if(!enabled())return
   try{
     const saves=await currentSaves(dir)
@@ -23,6 +36,7 @@ export async function protectProgress(dir:string){
   }
 }
 function coreText(){return checking?'Идёт проверка…':verdict || 'Сравнить файл ядра из комплекта Neseed с контрольной суммой сборки.'}
+function guardEnabled(){try{return localStorage.getItem('ns.guard')==='1'}catch{return false}}
 export function safetyPanel(){
  const problems=state.setupChecks.filter(c=>c.status==='bad'||c.status==='warn')
  const damaged=state.packages.filter(p=>p.mismatched.length)
@@ -40,11 +54,31 @@ export function safetyPanel(){
  <button type="button" class="btn sm" data-action="saves-backup" data-destination="${esc(state.config.paths.dataDir)}"${disabled}>Создать копию</button>
  <button type="button" class="btn sm" data-tab="Saves"${disabled}>Восстановление</button>
  ${state.boot?.platform?.updateMode==='manual'?'':'<button type="button" class="btn sm" data-action="previous-versions"'+disabled+'>Откат версии</button>'}</div>
+ <div><h3>OneDrive</h3><p>Разовая копия всех сохранений в личную папку OneDrive → Neseed. Для переноса на другой ПК импортируй папку saves через «Сохранения». Синхронизацию выполняет OneDrive.</p>
+ <button type="button" class="btn sm" data-ns-cloud${disabled}>Копировать в OneDrive</button><p role="status" data-cloud-note></p></div>
+ <div><h3>Помощник</h3><label><input type="checkbox" data-guard ${guardEnabled()?'checked':''}> VRAM Guard · предупреждать до запуска</label><p>${esc(crashHint()||'Нет отчёта о сбое последнего запуска.')}</p>
+ <p>Драйвер · ${esc(state.hardware?.driverVersion||'версия неизвестна')}</p>
+ <button type="button" class="btn sm" data-ns-driver>Проверить драйверы в Windows Update</button>
+ ${damaged.map(pkg=>'<button type="button" class="btn sm" data-runtime="'+esc(pkg.id)+'" data-unavailable="'+(!state.config.paths.larpExe||state.runtimeLoading)+'"'+disabled+'>Восстановить '+esc(pkg.title)+'</button>').join('')}</div>
+ <details><summary>Stats · ${Math.floor(elapsed()/60)} ч ${Math.floor(elapsed()%60)} мин с запуска игры суммарно</summary><p>${esc(comparison(recent)||'Для сравнения нужны два запуска на одной видеокарте с тремя замерами каждый.')}</p></details>
  <details><summary>История производительности · ${recent.length} из 10</summary>
  ${recent.length?recent.map(r=>'<p>'+esc(new Date(r.date).toLocaleString('ru-RU'))+' · '+esc(r.profile)+' · '+esc(r.gpu)+' · медиана '+r.median.toFixed(1)+' FPS · '+r.count+' отч.</p>').join(''):'После завершения игры здесь появятся данные из журнала FPS.'}</details>
  </section>`
 }
 export function wireSafety(){
+ const guard=document.querySelector<HTMLInputElement>('[data-guard]')
+ if(guard)guard.onchange=()=>{try{localStorage.setItem('ns.guard',guard.checked?'1':'0')}catch{guard.checked=guardEnabled()}}
+ const cloud=document.querySelector<HTMLButtonElement>('[data-ns-cloud]')
+ if(cloud)cloud.onclick=async()=>{
+   const note=document.querySelector<HTMLElement>('[data-cloud-note]')!
+   cloud.disabled=true;note.textContent='Создаём копию…'
+   try{const id=await invoke<string>('export_neseed_cloud',{dataDir:state.config.paths.dataDir})
+     note.textContent='Копия создана в папке '+id+'. Проверь статус синхронизации в OneDrive.'}
+   catch(e){note.textContent=String(e)}
+   finally{cloud.disabled=false}
+ }
+ const driver=document.querySelector<HTMLButtonElement>('[data-ns-driver]')
+ if(driver)driver.onclick=()=>{void invoke('neseed_driver_settings').catch(()=>{driver.textContent='Открой Windows Update → Дополнительные параметры → Необязательные обновления'})}
  const toggle=document.querySelector<HTMLInputElement>('[data-health-backup]')
  if(toggle)toggle.onchange=()=>{
    try{localStorage.setItem(key,toggle.checked?'yes':'no')}

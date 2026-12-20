@@ -19,7 +19,7 @@ export function optimization(area:HTMLElement,boost:(low:boolean)=>GraphicsPrese
   area.innerHTML=`<h2>Оптимизация</h2>
    <div class="ne-row"><b>Benchmark</b><button id="opt-test"></button></div>
    <div class="ne-card" id="opt-data" aria-live="polite"></div>
-   <label>Режим<select id="opt-mode"><option value="auto">AutoTune</option><option value="low">Ultra Low</option><option value="memory">Видеопамять</option><option value="laptop">Ноутбук</option></select></label>
+   <label>Режим<select id="opt-mode"><option value="auto">AutoTune</option><option value="potato">Potato Mode</option><option value="low">Ultra Low</option><option value="memory">VRAM Guard</option><option value="laptop">Ноутбук</option></select></label>
    <label id="opt-goalrow">Цель FPS<select id="opt-goal"><option>30</option><option>40</option><option>60</option><option>120</option></select></label>
    <div id="opt-plan"></div><footer><button id="opt-back">Отменить последнее</button><button id="opt-apply">Применить</button></footer>`
   let edit:GraphicsPreset|undefined, fingerprint=''
@@ -42,7 +42,10 @@ export function optimization(area:HTMLElement,boost:(low:boolean)=>GraphicsPrese
     const cap=Number(settingValue('frame_rate'))||0
     let message=''
     edit=undefined
-    if(mode==='low'){
+    if(mode==='potato'){
+      message="Минимум деталей вдали, без фоновых пешеходов и машин. Влияет на игровой мир."
+      if(state.hardware?.gpu){edit=boost(true);Object.assign(edit.settings,{draw_scale:"20%",traffic_density:"0%",crowd_density:"0%"})}
+    }else if(mode==='low'){
       message='Для слабых ПК. Меньше людей, машин и деталей вдали. Разрешение сохраняется.'
       if(state.hardware?.gpu)edit=boost(true)
       else message='Дождись определения видеокарты.'
@@ -87,7 +90,7 @@ export function optimization(area:HTMLElement,boost:(low:boolean)=>GraphicsPrese
     let estimate=''
     if(fit){
       const after=edit?evaluateConfigFit(state.hardware,{...state.config,launch:{...state.config.launch,...edit.launch}},{...values,...edit.settings},state.vramObserved):fit
-      estimate='<p>Оценка VRAM · '+fit.estimated_gb.toFixed(2)+' → '+after.estimated_gb.toFixed(2)+' ГБ<br>Бюджет · '+fit.budget_gb.toFixed(2)+' ГБ</p>'
+      estimate='<p>VRAM Guard · оценка '+fit.estimated_gb.toFixed(2)+' → '+after.estimated_gb.toFixed(2)+' ГБ<br>Бюджет · '+fit.budget_gb.toFixed(2)+' ГБ</p>'
       if(mode==='memory'&&after.estimated_gb>=fit.estimated_gb){edit=undefined;lines.length=0;message='Дополнительной экономии по расчёту нет.'}
       if(after.verdict==='over')estimate+='<small>Оценка выше бюджета. Попробуй меньшее разрешение.</small>'
     }

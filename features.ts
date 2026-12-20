@@ -1,3 +1,4 @@
+import { nextTools } from './tools-next'
 import { state } from './state'
 import { esc } from './ui'
 import { profileEditBlocked, settingValue } from './render'
@@ -40,7 +41,7 @@ export function openFeatures(){
   box.setAttribute('aria-label','Neseed Performance')
   document.body.append(box)
   box.innerHTML=`<header><img src="/brand/neseed.png" width="30" height="30" alt="">Neseed <small>PERFORMANCE</small><button aria-label="Закрыть" id="ne-close">×</button></header>
-   <nav>${['Smart','Boost','Studio','Оптимизация','Темы'].map(n=>'<button>'+n+'</button>').join('')}</nav>
+   <nav>${['Smart','Boost','Studio','Оптимизация','Темы','Boost+ · Profiles · Replay'].map(n=>'<button>'+n+'</button>').join('')}</nav>
    <article></article><p role="status"></p><footer><button id="ne-undo">Отменить последнее изменение</button><button id="ne-save">Применить</button></footer>`
   const get=(id:string)=>box.querySelector<HTMLButtonElement>('#ne-'+id)!
   const area=box.querySelector('article')!
@@ -75,6 +76,7 @@ export function openFeatures(){
     tabs.forEach((b,i)=>b.setAttribute('aria-pressed',String(i===page)))
     buttons()
     box.querySelector<HTMLElement>(':scope > footer')!.hidden=page>=3
+    if(page===5){nextTools(area,valid,()=>box.close());return}
     if(page===4){msg.textContent='';looks(area);return}
     if(page===3){msg.textContent='';timer=optimization(area,boost,()=>box.close());return}
     if(page===0){
@@ -113,6 +115,7 @@ export function openFeatures(){
        <small>Перетащи счётчик или выбери точку. Стрелки сдвигают на 1%, Shift со стрелками на 10%. Своя позиция заменяет угол F10 со следующего запуска.</small>
        <div class="ne-card" id="ne-preview"></div>
        <label>Показывать при запуске<input id="ne-enabled" type="checkbox" ${enabled?'checked':''}></label>
+       <label>Расширенная панель<select id="ne-order"><option>График сверху</option><option ${hidden.has('resources_first')?'selected':''}>График под нагрузкой ПК</option></select></label>
        <div class="ne-metrics">${metrics.map(([id,label])=>`<label><input type="checkbox" data-metric="${id}" ${hidden.has(id)?'':'checked'}>${label}</label>`).join('')}</div>
        <label>Непрозрачность <output id="ne-percent"></output><input id="ne-opacity" type="range" min="40" max="100" step="5" value="${opacity||80}"></label>
        <button id="ne-default" type="button">Непрозрачность из F10 и все показатели</button>
@@ -188,6 +191,8 @@ export function openFeatures(){
           const line=document.createElement('p');line.textContent=tags.join(' · ');get('preview').append(line)
         }
       }
+      const order=area.querySelector<HTMLSelectElement>('#ne-order')!
+      order.onchange=()=>{if(order.selectedIndex)hidden.add('resources_first');else hidden.delete('resources_first')}
       const checks=Array.from(area.querySelectorAll<HTMLInputElement>('[data-metric]'))
       for(const c of checks)c.onchange=()=>{
         if(c.checked)hidden.delete(c.dataset.metric!)
@@ -196,7 +201,7 @@ export function openFeatures(){
       }
       get('opacity').oninput=()=>{opacity=Number(get('opacity').value);preview()}
       get('default').onclick=()=>{
-        hidden.clear();opacity=0;get('opacity').value='80'
+        hidden.clear();order.selectedIndex=0;opacity=0;get('opacity').value='80'
         checks.forEach(c=>c.checked=true);preview()
       }
       for(const id of ['enabled','hide','scale','alert'])get(id).onchange=preview

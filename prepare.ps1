@@ -34,3 +34,8 @@ $s = $s.Substring(0,$start) + "    let package = download(&info)?;`n    Ok((info
 
 Copy-Item "$PSScriptRoot/performance.test.mjs" -Destination "$src/launcher/tests/" -Force
 Copy-Item "$PSScriptRoot/boot-splash.css" -Destination "$src/launcher/public/boot-splash.css" -Force
+$nextPatch = Join-Path $PSScriptRoot 'next.patch'
+[IO.File]::WriteAllText($nextPatch, [IO.File]::ReadAllText($nextPatch).Replace("`r`n","`n"))
+git -C $src apply --no-index --ignore-space-change --whitespace=nowarn $nextPatch
+if ($LASTEXITCODE -ne 0) { throw 'Smart Boost patch failed' }
+Copy-Item "$PSScriptRoot/share.ts","$PSScriptRoot/tools-next.ts" -Destination "$src/launcher/src/" -Force

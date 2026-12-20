@@ -69,3 +69,7 @@
 #app .ne-health details{grid-column:1/-1}
 #app .ne-health button{margin:4px 2px;border-radius:14px}
 #app .ne-health input{accent-color:var(--accent)}
+html[data-wall=live] #app .app-frame{background:radial-gradient(ellipse at 24% 35%,#0456bc88,transparent 45%),radial-gradient(ellipse at 76% 74%,#0aafae55,transparent 38%),var(--bg);background-size:165% 165%}
+html[data-wall=photo] #app .app-frame{background:linear-gradient(color-mix(in srgb,var(--bg) 75%,transparent),color-mix(in srgb,var(--bg) 86%,transparent)),var(--ns-photo) center/cover}
+html:is([data-wall=live],[data-wall=photo]) #app :is(.top,.ne-health>div,.actionbar){backdrop-filter:blur(16px) saturate(135%);background:color-mix(in srgb,var(--bg) 62%,transparent)}
+@media(prefers-reduced-motion:no-preference){html[data-wall=live] #app .app-frame{animation:nsSky 19s ease-in-out infinite alternate}@keyframes nsSky{to{background-position:100% 100%}}}

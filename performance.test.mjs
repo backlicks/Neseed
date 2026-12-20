@@ -80,7 +80,7 @@ test('daily snapshot skips empty and unchanged saves and respects the one-day li
   const js=ts.transpile(text.replace(/^import .*$/gm,'').replace(/^export /gm,''),{module:ts.ModuleKind.None,target:ts.ScriptTarget.ES2022})
   const backups=[]
   const context={localStorage:{getItem:()=> 'yes'}, currentSaves:async()=>({slots:1,newest:50}),listSaveBackups:async()=>backups,backupSaves:async(dir)=>backups.push({dir,created:Date.now()/1000}),
-    state:{config:{paths:{dataDir:'my-saves'}},setupChecks:[],packages:[]},sessions:()=>[],esc:String}
+    state:{config:{paths:{dataDir:'my-saves'}},setupChecks:[],packages:[]},sessions:()=>[],elapsed:()=>0,comparison:()=>'',crashHint:()=>'',esc:String}
   runInNewContext(js,context)
   assert.match(context.safetyPanel(),/data-action="saves-backup" data-destination="my-saves"/)
   assert.equal(context.due(0,null,[],100),false)
@@ -91,4 +91,32 @@ test('daily snapshot skips empty and unchanged saves and respects the one-day li
   await context.protectProgress('my-saves')
   assert.equal(backups.length,1)
   assert.equal(backups[0].dir,'my-saves')
+})
+import {encodeProfile,decodeProfile} from '../src/share.ts'
+const catalog=new Map([['draw_scale',{choices:['30%','70%']}],['motion_blur',{choices:['off','on']}],['path',{choices:['private']}]])
+test('NS1 sends only graphics, preserves default and explicit values',()=>{
+  const code=encodeProfile(catalog,k=>k==='draw_scale'?'70%':k==='path'?'private':'default')
+  assert.ok(!atob(code.slice(4)).includes('private'))
+  assert.deepEqual(decodeProfile(code,catalog),{draw_scale:'70%',motion_blur:'default'})
+})
+test('NS1 rejects unrecognized, oversized and incompatible settings',()=>{
+  for(const code of ['NS1-abc','NS2-AA==','NS1-'+ 'A'.repeat(2000),encodeProfile(catalog,()=>'<script>'),encodeProfile(new Map(),()=>null)])
+    assert.throws(()=>decodeProfile(code,catalog))
+})
+import {classify,observeLog,crashHint,elapsed,comparison} from '../src/smart.ts'
+test('failed sessions retain advice only, immediately cleared after success',()=>{
+  beginSamples('GTX','one')
+  observeLog('private directory DXGI_ERROR_DEVICE_REMOVED')
+  endSamples(true)
+  assert.match(crashHint(),/драйвер/)
+  assert.doesNotMatch(crashHint(),/private/)
+  beginSamples('GTX','one');endSamples()
+  assert.equal(crashHint(),'')
+  assert.ok(elapsed()>=0)
+  assert.match(classify('OUT OF VIDEO MEMORY'),/VRAM/)
+})
+test('Stats compares sessions on matching GPUs only',()=>{
+  const row={count:5,gpu:'GTX',median:50}
+  assert.equal(comparison([row,{...row,gpu:'RTX'}]),'')
+  assert.match(comparison([row,{...row,median:41}]),/\+9.0/)
 })

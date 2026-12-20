@@ -41,6 +41,7 @@ export function looks(area:HTMLElement){
     <div class="ne-row"><button id="looks-store">Сохранить копию</button><button id="looks-apply">Применить тему</button></div>
     <p role="status" id="looks-status"></p><small>Копии доступны на этом компьютере. Цвета панели F9 обновятся при следующем запуске игры.</small>`
   const get=(id:string)=>area.querySelector<HTMLInputElement>('#looks-'+id)!
+  wallpaper(area)
   const status=get('status')
   const preview=()=>{
     get('bg').value=colors.bg;get('accent').value=colors.accent
@@ -81,4 +82,44 @@ export function looks(area:HTMLElement){
     finally{const b=get('apply');if(b)b.disabled=false}
   }
   list();preview()
+}
+
+function paintWallpaper(){
+  try{
+    const root=document.documentElement
+    const pic=localStorage.getItem('ns.picture')||''
+    const mode=localStorage.getItem('ns.wall')||'plain'
+    root.dataset.wall=mode==='photo'&&!pic?'plain':mode
+    root.style.setProperty('--ns-photo',/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(pic)?'url("'+pic+'")':'none')
+  }catch{}
+}
+if(typeof document!=='undefined')paintWallpaper()
+function wallpaper(area:HTMLElement){
+  area.insertAdjacentHTML('beforeend',`<h2>Обои</h2><label>Стиль<select id="ns-wall"><option value="plain">Обычный</option><option value="live">Северное сияние</option><option value="photo">Мой фон</option></select></label>
+    <label>Локальное фото<input type="file" accept="image/jpeg,image/png,image/webp" id="ns-image"></label><button id="ns-remove">Удалить фон</button><small id="ns-result" role="status"></small>`)
+  const select=area.querySelector<HTMLSelectElement>('#ns-wall')!
+  const info=area.querySelector<HTMLElement>('#ns-result')!
+  select.value=document.documentElement.dataset.wall||'plain'
+  const save=(mode:string)=>{
+    try{
+      if(mode==='photo'&&!localStorage.getItem('ns.picture')){info.textContent='Выбери фото ниже.';return}
+      localStorage.setItem('ns.wall',mode);paintWallpaper();select.value=mode;info.textContent='Сохранено на этом ПК.'
+    }catch{info.textContent='Хранилище недоступно.'}
+  }
+  select.onchange=()=>save(select.value)
+  const input=area.querySelector<HTMLInputElement>('#ns-image')!
+  input.onchange=async()=>{
+    const file=input.files?.[0]
+    if(!file)return
+    if(file.size>12*1024*1024||!['image/jpeg','image/webp','image/png'].includes(file.type)){info.textContent='Выбери JPEG, PNG или WebP до 12 МБ.';return}
+    try{
+      const image=await createImageBitmap(file)
+      const canvas=document.createElement('canvas'),ratio=Math.min(1,1600/image.width,1000/image.height)
+      canvas.width=Math.max(1,image.width*ratio);canvas.height=Math.max(1,image.height*ratio)
+      canvas.getContext('2d')!.drawImage(image,0,0,canvas.width,canvas.height);image.close()
+      if(!input.isConnected||file!==input.files?.[0])return
+      localStorage.setItem('ns.picture',canvas.toDataURL('image/jpeg',.78));save('photo')
+    }catch{info.textContent='Не удалось сохранить фото. Попробуй файл поменьше.'}
+  }
+  area.querySelector<HTMLButtonElement>('#ns-remove')!.onclick=()=>{input.value='';localStorage.removeItem('ns.picture');save('plain')}
 }
