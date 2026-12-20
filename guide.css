@@ -1,0 +1,24 @@
+#ns-open{background:#102850;color:#9bccff;border:1px solid #3475cd;border-radius:50%;width:32px;height:32px;cursor:pointer;font:bold 17px sans-serif;flex:none}
+#ns-help{position:fixed;inset:0;margin:auto;box-sizing:border-box;width:min(680px,95vw);max-height:92vh;overflow:auto;background:radial-gradient(ellipse at 90% 0,#102950,transparent 52%),#080f1c;color:#f5f9ff;border:1px solid #2d4d74;border-radius:20px;padding:24px;box-shadow:0 24px 80px #0009;font:15px/1.45 'Segoe UI',sans-serif;text-align:left;color-scheme:dark;user-select:text}
+#ns-help::backdrop{background:#02060ddd}
+#ns-help header,#ns-help footer,#ns-help nav{display:flex;align-items:center;gap:8px;flex-wrap:wrap;position:static;background:none;padding:0;height:auto}
+#ns-help header{font-size:20px;font-weight:800}
+#ns-help small{font-size:12px;color:#93b7e2}
+#ns-help header small{letter-spacing:2px;margin-left:6px}
+#ns-exit{margin-left:auto}
+#ns-help button,#ns-help input{background:#15253d;color:#edf6ff;border:1px solid #2b4566;border-radius:8px;font:600 14px 'Segoe UI',sans-serif;padding:9px 14px;cursor:pointer}
+#ns-help input{display:block;width:100%;margin:14px 0;cursor:text;background:#070e1a}
+#ns-help button.bright,#ns-help button[aria-pressed=true],#ns-help button:hover{background:#1564e0;border-color:#408afe;color:white}
+#ns-help :focus-visible{outline:2px solid #81c7ff;outline-offset:2px}
+#ns-help h2{font-size:26px;margin:16px 0}
+#ns-help h3{margin:5px 0;font-size:17px}
+#ns-help section{border:1px solid #245ca2;border-radius:14px;background:linear-gradient(115deg,#102d56,#0a192e);padding:16px}
+#ns-help section strong{color:#8acbff}
+#ns-help p{margin:6px 0;color:#ccdaee;white-space:normal;overflow-wrap:anywhere}
+#ns-help section small{display:block;margin:6px 0}
+#ns-help footer{margin-top:20px}
+#ns-help footer button{flex:1;padding:13px}
+#ns-help nav button{padding:5px 9px;font-size:13px}
+#ns-help article{margin-top:10px;overflow:auto;max-height:36vh}
+#ns-help article div{padding:12px 4px;border-top:1px solid #233451}
+#ns-help article small{margin-left:10px}

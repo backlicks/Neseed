@@ -4,6 +4,7 @@ $patch = Join-Path $PSScriptRoot 'optimization.patch'
 [IO.File]::WriteAllText($patch, [IO.File]::ReadAllText($patch).Replace("`r`n","`n"))
 git -C $src apply --no-index --ignore-space-change --whitespace=nowarn $patch
 if ($LASTEXITCODE -ne 0) { throw 'Optimization patch failed' }
+Copy-Item "$PSScriptRoot/guide.ts","$PSScriptRoot/guide.css" -Destination "$src/launcher/src/" -Force
 foreach ($file in @('launcher/src-tauri/tauri.conf.json','launcher/src-tauri/Cargo.toml','launcher/package.json','apps/larp/Cargo.toml','launcher/src-tauri/Cargo.lock','Cargo.lock')) {
   $path = Join-Path $src $file
   $s = [IO.File]::ReadAllText($path)
