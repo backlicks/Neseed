@@ -1,5 +1,7 @@
 param([string]$src,[string]$version)
 $ErrorActionPreference = 'Stop'
+git -C $src apply --no-index --whitespace=nowarn "$PSScriptRoot/optimization.patch"
+if ($LASTEXITCODE -ne 0) { throw 'Optimization patch failed' }
 foreach ($file in @('launcher/src-tauri/tauri.conf.json','launcher/src-tauri/Cargo.toml','launcher/package.json','apps/larp/Cargo.toml','launcher/src-tauri/Cargo.lock','Cargo.lock')) {
   $path = Join-Path $src $file
   $s = [IO.File]::ReadAllText($path)

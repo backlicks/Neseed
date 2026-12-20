@@ -1,0 +1,70 @@
+--- a/launcher/src/graphics-presets.ts
++++ b/launcher/src/graphics-presets.ts
+@@ -126,16 +126,18 @@
+   const nvidia = isNvidiaGpu()
+   const fg = smartFrameGeneration()
+   const pins = presetOverrides()
++  const bytes = state.hardware?.vramBytes ?? 0
+   return profiles.map(profile => {
++    const compact = profile.id === 'performance' && bytes > 0 && bytes <= 8 * 2 ** 30
+     const settings: Values = {
+       ...fg.settings,
+       upscaler: nvidia ? 'dlss' : 'fsr', upscaler_mode: profile.mode,
+-      texture_detail: profile.id === 'max-fps' ? '1 level down' : 'full',
+-      draw_scale: profile.draw, lod_scale: 'default',
+-      crowd_density: profile.density, traffic_density: profile.density,
++      texture_detail: compact || profile.id === 'max-fps' ? '1 level down' : 'full',
++      draw_scale: compact ? '60%' : profile.draw, lod_scale: 'default',
++      crowd_density: compact ? '40%' : profile.density, traffic_density: compact ? '40%' : profile.density,
+     }
+     for (const key of pins) delete settings[key]
+-    return { ...profile, launch: fg.launch, settings }
++    return { ...profile, hint: compact ? 'Reduced textures and distance for GPUs up to 8 GB.' : profile.hint, launch: fg.launch, settings }
+   })
+ }
+ 
+--- a/launcher/src/locales/ru.ts
++++ b/launcher/src/locales/ru.ts
+@@ -251,6 +251,7 @@
+   "VSync frame divider (1 = full refresh rate, 2 = half).": "Делитель VSync (1 = полная частота обновления, 2 = половина).",
+   "Max FPS": "Макс. FPS",
+   "Highest FPS for 8 GB GPUs. Softer image.": "Максимум FPS на видеокартах с 8 ГБ. Изображение менее чёткое.",
++  "Reduced textures and distance for GPUs up to 8 GB.": "До 8 ГБ видеопамяти. Текстуры на уровень ниже, дальность 60%, плотность людей и машин 40%.",
+   "Smooth FPS with clean visuals.": "Плавная игра и чистое изображение.",
+   "Best mix of sharpness and FPS.": "Лучший баланс чёткости и FPS.",
+   "Full draw distance, crowds, and sharp upscaling.": "Максимальная дальность прорисовки, плотная толпа и чёткое изображение после масштабирования.",
+--- a/launcher/tests/graphics-presets.test.mjs
++++ b/launcher/tests/graphics-presets.test.mjs
+@@ -286,6 +286,10 @@
+   assert.match(app.renderConsoleProfileControl(), /quick-hint reason">Needs 12 GB VRAM/)
+   assert.equal(app.config.activeProfile, 'Mine')
+   app.applyGraphicsPreset('performance')
++  assert.equal(app.values.texture_detail, '1 level down')
++  assert.equal(app.values.draw_scale, '60%')
++  assert.equal(app.values.crowd_density, '40%')
++  assert.equal(app.values.traffic_density, '40%')
+   app.config.launch.resolution = '1280x720'
+   Object.assign(app.values, { frame_rate: '60', hdr: 'off', motion_blur: 'off', depth_of_field: 'on', frame_generation: 'off' })
+   assert.equal(app.graphicsPresets().find(app.matchesPreset).id, 'performance')
+--- a/crates/larp-overlay/src/perf/graph.rs
++++ b/crates/larp-overlay/src/perf/graph.rs
+@@ -28,9 +28,16 @@
+         return (samples, 30.0);
+     }
+     // Pooling maxima biases the median upwards, so use the raw frames first.
+-    let mut sorted = samples.clone();
+-    sorted.sort_unstable_by(f32::total_cmp);
+-    let median = sorted[n / 2] / 2.0 + sorted[(n - 1) / 2] / 2.0;
++    // Keep samples chronological. Only the middle ranks are needed.
++    let mut scratch = samples.clone();
++    let (left_half, middle, _) = scratch.select_nth_unstable_by(n / 2, f32::total_cmp);
++    let upper = *middle;
++    let lower = if n % 2 == 0 {
++        left_half.iter().copied().max_by(f32::total_cmp).unwrap_or(upper)
++    } else {
++        upper
++    };
++    let median = upper / 2.0 + lower / 2.0;
+     let threshold = 30.0_f32.max(1.5 * median);
+     let buckets = ((width / BUCKET_PX).round() as usize).clamp(24, 64);
+     if n > buckets {
