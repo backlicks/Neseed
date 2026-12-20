@@ -1,0 +1,22 @@
+html,body{margin:0;background:#040711}
+.boot-splash{--beam:var(--accent,#287dff);position:fixed;inset:0;display:grid;place-items:center;overflow:hidden;isolation:isolate;z-index:9999;background:radial-gradient(ellipse at 50% 49%,color-mix(in srgb,var(--beam) 29%,#040914),#050b17 48%,#02040a 80%);transition:opacity .2s ease-out}
+.boot-splash.is-leaving{opacity:0;pointer-events:none}
+.boot-splash:before,.boot-splash:after{content:"";position:absolute;inset:auto;z-index:-1;pointer-events:none}
+.boot-splash:before{width:125vmax;height:125vmax;background:repeating-radial-gradient(circle,transparent 0 34px,#6baaff23 35px,transparent 36px 39px);mask-image:radial-gradient(circle,#0000 6%,black 21%,transparent 55%);transform:scaleY(.63) rotate(-12deg)}
+.boot-splash:after{width:120vmax;height:1.5px;transform:rotate(-18deg);background:linear-gradient(90deg,transparent 14%,var(--beam) 43%,#c2edff 50%,var(--beam) 57%,transparent 86%);box-shadow:0 0 26px 4px var(--beam);opacity:.28;mask-image:linear-gradient(90deg,#000 38%,transparent 46% 54%,#000 62%)}
+.boot-splash-lockup{display:flex;align-items:center;gap:clamp(12px,2vw,24px);position:relative;user-select:none;pointer-events:none}
+.boot-splash-mark{display:block;width:clamp(70px,12vw,120px);height:auto;filter:drop-shadow(0 10px 24px #007bff60)}
+.boot-splash-word{font:italic 900 clamp(43px,8vw,88px)/1.2 'Segoe UI',system-ui,sans-serif;letter-spacing:-.055em;color:#f5f9ff;padding-right:.15em}
+.boot-splash-lockup:after{content:"";position:absolute;left:8%;right:8%;bottom:-22%;height:2px;background:linear-gradient(90deg,transparent,var(--beam),#b5ebff,var(--beam),transparent);box-shadow:0 0 20px var(--beam)}
+@media(prefers-reduced-motion:no-preference){
+.boot-splash:not(.is-playing) .boot-splash-lockup{opacity:0}
+.is-playing .boot-splash-mark{animation:ns-mark .63s cubic-bezier(.15,.83,.26,1) both}
+.is-playing .boot-splash-word{animation:ns-word .52s .17s cubic-bezier(.15,.83,.26,1) both}
+.is-playing .boot-splash-lockup:after{animation:ns-line .6s .32s ease-out both}
+.boot-splash.is-playing:before{animation:ns-orbit 1.05s ease-out both}
+.boot-splash.is-playing:after{animation:ns-beam .85s ease-out both}
+@keyframes ns-mark{from{opacity:0;transform:translateX(65%) scale(.48) rotate(-15deg)}65%{opacity:1;transform:translateX(-4%) scale(1.05)}to{transform:none}}
+@keyframes ns-word{from{transform:translateX(-22px);clip-path:inset(0 100% 0 0);opacity:0}to{transform:none;clip-path:inset(0);opacity:1}}
+@keyframes ns-line{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@keyframes ns-orbit{from{opacity:0;transform:scale(.45,.22)}to{opacity:1;transform:scale(1,.63)}}
+@keyframes ns-beam{from{opacity:0;transform:rotate(-18deg) scaleX(.05)}45%{opacity:.9}to{opacity:.28;transform:rotate(-18deg) scaleX(1)}}}

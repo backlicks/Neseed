@@ -1,0 +1,71 @@
+#app .app-frame{background:radial-gradient(ellipse at 75% -15%,color-mix(in srgb,var(--accent) 15%,transparent),transparent 58%),var(--bg)}
+#app .top{background:color-mix(in srgb,var(--bg) 90%,transparent);border-bottom:1px solid var(--border)}
+#app .brand b{color:var(--fg);font-weight:850;letter-spacing:-.045em}
+#app .btn.primary:not(:disabled){box-shadow:0 5px 25px color-mix(in srgb,var(--accent) 24%,transparent)}
+#app .top .nav .slab,#app .looks .look[aria-checked=true]{box-shadow:0 4px 18px color-mix(in srgb,var(--accent) 22%,transparent)}
+#ne-tools,#ns-help{background:radial-gradient(ellipse at 90% 0,color-mix(in srgb,var(--accent) 17%,transparent),transparent 55%),var(--bg,#050a12);color:var(--fg,#fff);border-color:var(--border-strong,#223955)}
+#ne-tools .ne-card,#ns-help section{background:linear-gradient(115deg,color-mix(in srgb,var(--accent) 12%,var(--bg-elevated)),var(--bg-elevated));border-color:var(--border-strong)}
+#ne-tools small,#ne-tools p,#ns-help p,#ns-help small,#ne-tools #ne-coords,#ns-help section strong{color:var(--fg-muted,#b8cae9)}
+#ne-tools button,#ne-tools select,#ns-help button,#ns-help input,#ne-tools #looks-name,#ne-launch,#ns-open{background:var(--surface,#14203a);color:var(--fg,#fff);border-color:var(--border-strong,#28466c)}
+#ne-tools #ne-save,#ne-tools #opt-apply,#ne-tools #ne-marker,#ne-tools #looks-apply,#ne-tools button[aria-pressed=true],#ns-help button.bright,#ns-help button[aria-pressed=true],#ne-tools button:hover:enabled,#ns-help button:hover:enabled{background:var(--accent,#2369e5);color:var(--accent-fg,#fff)}
+#ne-tools nav button{padding:9px 10px}
+#ne-tools input{accent-color:var(--accent)}
+#ne-tools #looks-name{width:62%;height:36px;border-radius:8px;padding:0 10px;border:1px solid var(--border-strong)}
+#ne-tools input[type=color]{height:32px;width:74px;padding:0;border:none;background:none;cursor:pointer}
+#looks-demo{padding:18px;border:1px solid var(--border-strong);border-radius:14px}
+#ne-tools #looks-demo small{color:inherit;letter-spacing:1.3px;font-size:10px}
+#looks-demo span{font-weight:700;padding:9px 14px;border-radius:7px}
+#looks-list,#ne-tools .ne-metrics{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}
+#looks-list .ne-swatch{display:flex;gap:2px;max-width:100%}
+#looks-list button{padding:6px 9px;overflow-wrap:anywhere}
+.ne-swatch i{display:inline-block;width:11px;height:11px;margin-right:6px;border-radius:50%}
+#ne-tools .ne-metrics label{background:var(--surface,#14203a);padding:5px 9px;margin:0;border-radius:6px;font-size:13px}
+#ne-tools .ne-metrics input{width:15px;height:15px}
+#ne-tools #ne-opacity{width:45%}
+#ne-tools #ne-preview{overflow-wrap:anywhere}
+@media(prefers-reduced-motion:no-preference){
+ #app .app-frame,#app .top,#app button,#ne-tools button,#ns-help button,#looks-demo,#looks-demo span{transition:background-color .19s,color .16s,box-shadow .24s,border-color .17s}
+ #ne-tools[open],#ns-help[open],#ne-tools article>h2,#app #pane> :first-child{animation:nsIn .22s cubic-bezier(.22,.8,.25,1) both}
+ @keyframes nsIn{from{opacity:0;translate:0 6px}to{opacity:1;translate:0 0}}
+}
+/* Neseed • WorldPS4-style controls */
+#app .app-frame,#ne-tools,#ns-help{--sk:0deg;--ne-glass:linear-gradient(130deg,#ffffff0d,#ffffff03),color-mix(in srgb,var(--bg-elevated) 88%,transparent);--ne-line:color-mix(in srgb,var(--fg) 11%,transparent);--ne-spring:cubic-bezier(.25,1.3,.35,1)}
+#app .app-frame{background:radial-gradient(ellipse 75% 460px at 85% 0,color-mix(in srgb,var(--accent) 18%,transparent),transparent),var(--bg)}
+#app .top{background:transparent}
+#app .top .nav,#ne-tools nav,#ne-tools .ne-card,#ns-help section,#looks-demo{background:var(--ne-glass);border-radius:20px;box-shadow:inset 0 0 0 1px var(--ne-line),inset 0 2px #ffffff08}
+#app .top .nv{font:650 15px/1 var(--font-sans);text-transform:none;letter-spacing:-.03em}
+#app .top .slab,#ne-tools nav button[aria-pressed=true]{border-radius:15px;background:linear-gradient(145deg,color-mix(in srgb,var(--accent) 42%,transparent),color-mix(in srgb,var(--accent) 14%,transparent));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent) 40%,transparent)}
+#app .top .nv[aria-selected=true],#ne-tools nav button[aria-pressed=true]{color:var(--fg)}
+#app .top .brand img{border-radius:13px;border:1px solid var(--ne-line)}
+#app .looks button.look,#app .rail-link{border-radius:14px}
+#ne-tools,#ns-help{border-radius:28px;box-shadow:0 22px 100px #0007,inset 0 1px #ffffff13;letter-spacing:-.015em}
+#ne-tools::backdrop,#ns-help::backdrop{background:#01041299;backdrop-filter:blur(14px) saturate(135%)}
+#ne-tools nav{padding:5px;gap:3px}
+#ne-tools nav button{border:0;background:transparent;color:var(--fg-muted);padding:11px 8px;font-size:13px}
+#ne-tools button,#ne-tools select,#ns-help button{border-radius:14px}
+#ne-tools footer button,#ns-help footer button,#ne-tools #looks-apply{border-radius:99px;padding:11px 16px}
+#ne-tools #ne-save,#ne-tools #opt-apply,#ne-tools #looks-apply{background:linear-gradient(130deg,color-mix(in srgb,var(--accent) 76%,white),var(--accent));box-shadow:inset 0 1px #fff3,0 6px 20px color-mix(in srgb,var(--accent) 18%,transparent)}
+#ne-tools .ne-metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+#ne-tools .ne-metrics label{background:var(--ne-glass);border:1px solid var(--ne-line);border-radius:15px;flex-direction:row-reverse;padding:10px 12px;font-weight:600;cursor:pointer}
+#ne-tools input[type=checkbox]{appearance:none;display:block;width:40px;height:24px;padding:3px;margin:0;border:0;border-radius:20px;background:color-mix(in srgb,var(--fg) 20%,transparent);cursor:pointer}
+#ne-tools input[type=checkbox]:checked{background:var(--accent)}
+#ne-tools input[type=checkbox]:after{content:"";display:block;width:18px;height:18px;background:white;border-radius:50%;box-shadow:0 2px 6px #0004}
+#ne-tools input[type=checkbox]:checked:after{transform:translateX(16px)}
+#ne-tools #ne-map{border-radius:22px;background:radial-gradient(circle at 68% 32%,#e0f6ff 0 8%,transparent 8.5%),linear-gradient(170deg,#050c1b 12%,var(--accent) 72%,#080d17 73%)}
+#ne-tools #ne-positions{display:flex;gap:6px;max-width:360px;margin:10px auto}
+#ne-tools #ne-positions button{flex:1;font-size:18px;padding:5px 12px}
+#ne-tools #ne-positions button[aria-pressed=true]{color:var(--accent-fg);background:var(--accent)}
+@media(prefers-reduced-motion:no-preference){
+ #ne-tools input[type=checkbox]:after{transition:transform .35s var(--ne-spring)}
+ #app .top .slab.placed{transition:transform .4s var(--ne-spring),width .26s ease}
+ #ne-tools button:not(#ne-marker):active,#ns-help button:active{scale:.96;filter:brightness(1.13)}
+ #ne-tools button:not(#ne-marker),#ns-help button{transition:scale .25s ease,color .2s,background-color .2s,filter .2s}
+}
+#app .ne-health{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(345px,100%),1fr));gap:12px;margin:12px 0}
+#app .ne-health>div,#app .ne-health details{padding:16px 18px;border-radius:20px;background:var(--ne-glass);border:1px solid var(--border);overflow-wrap:anywhere}
+#app .ne-health h3{margin:0 0 8px;font-size:17px}
+#app .ne-health p{font-size:13px;line-height:1.45;color:var(--fg-muted);margin:7px 0}
+#app .ne-health label,#app .ne-health summary{cursor:pointer;font-size:14px;font-weight:600}
+#app .ne-health details{grid-column:1/-1}
+#app .ne-health button{margin:4px 2px;border-radius:14px}
+#app .ne-health input{accent-color:var(--accent)}

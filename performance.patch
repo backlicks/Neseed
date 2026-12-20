@@ -1,0 +1,406 @@
+--- a/launcher/src/main.ts
++++ b/launcher/src/main.ts
+@@ -1,3 +1,6 @@
++import { openFeatures } from './features'
++import { endSamples } from './smart'
++import { stopTest } from './benchmark'
+ import { installGuide } from './guide'
+ import { editRunner, resolvePendingImport, runRunnerAction } from './runner-actions'
+ import type { DiagnosticLogLine, DiagnosticStatus } from './api/diagnostics'
+@@ -538,6 +541,7 @@
+       state.shaderStats.compileLimit = null
+       state.shaderResult = { interrupted: state.process.cancelled || state.process.failed }
+     }
++    if (wasActive && state.process.kind === 'play') { endSamples(); stopTest('Игра закрыта до завершения замера.') }
+     state.telemetry.startedAt = null
+     const hasSummary = state.process.kind === 'shaders' && state.tab === 'Play' &&
+       !state.process.failed && !state.process.cancelled && state.shaderStats.newlyTranslated != null
+@@ -608,6 +612,9 @@
+   deliverStartupStatus(state.boot.startupStatus)
+ 
+   installGuide()
++  document.addEventListener('click', event => {
++    if (event.target instanceof Element && event.target.closest('#ne-launch')) openFeatures()
++  })
+   void refreshReady()
+   const settings = refreshSettings()
+   void refreshBindings()
+--- a/launcher/src/shell.ts
++++ b/launcher/src/shell.ts
+@@ -1,3 +1,4 @@
++import { protectProgress } from './safety'
+ import { parents } from './pages/settings/sections'
+ import { requiredSetupFailure, syncRunnerControls } from './runner-settings'
+ import { actionbar, requestPlayAfterFocus, updateActionbar, updateTopbarLiveChip } from './actionbar'
+@@ -571,6 +572,12 @@
+       if (requiredSetupFailure() || state.process?.active || state.runtimeBusy || state.setupBusy || state.updateInstalling ||
+           edit !== state.cacheEdit || revision !== state.updateRevision || !pathsReady(kind, state.pathStates)) return
+     }
++    if (kind === 'play') {
++      const dir = state.config.paths.dataDir
++      await protectProgress(dir)
++      if (state.updateInstalling || state.process?.active || revision !== state.updateRevision ||
++          dir !== state.config.paths.dataDir || !pathsReady(kind,state.pathStates) || requiredSetupFailure()) return
++    }
+     if (kind === 'shaders') setPlayWhenDone(playAfter)
+     await invoke<void>('start_process', { config: state.config, kind, changes: {} })
+   } catch (error) {
+@@ -998,7 +1005,7 @@
+           </button>`).join('')}
+         </nav>
+         <div class="grow" data-tauri-drag-region></div>
+-        <div class="rail-links"><button type="button" id="ns-open" title="Инструкция и рекомендации" aria-label="Инструкция и рекомендации">?</button>
++        <div class="rail-links"><button id="ne-launch" type="button" title="Оптимизация · Smart · Boost · Studio" aria-label="Neseed Performance">⚡</button><button type="button" id="ns-open" title="Инструкция и рекомендации" aria-label="Инструкция и рекомендации">?</button>
+           <button type="button" class="rail-link fluxer" data-action="open-link" data-link="fluxer" aria-label="${tx('Join Fluxer')}" title="${tx('Join the VODKA server on Fluxer')}">
+             <span class="rail-link-icon">${icons.fluxer}</span>
+             <span class="rail-link-text"><strong>${tx('Join Fluxer')}</strong><small>${tx('VODKA community')}</small></span>
+--- a/launcher/src/pages/play.ts
++++ b/launcher/src/pages/play.ts
+@@ -1,3 +1,5 @@
++import { beginSamples, recordSample } from '../smart'
++import { ingestTest } from '../benchmark'
+ import { backendText } from '../backend-text'
+ import { defaultUpscalerMode, icons, outputSize } from '../controls'
+ import { updateFrameMetrics } from '../frameMetrics'
+@@ -27,7 +29,10 @@
+ 
+ function resetLiveMetrics(kind: ProcessKind): void {
+   state.telemetry = { startedAt: Date.now(), fps: null, frameMs: null }
+-  if (kind === 'play') state.shaderResult = undefined
++  if (kind === 'play') {
++    beginSamples(state.hardware?.gpu ?? '',state.config.activeProfile)
++    state.shaderResult = undefined
++  }
+   if (kind === 'shaders') {
+     state.shaderStats = new ShaderStats()
+     state.shaderResult = undefined
+@@ -37,7 +42,8 @@
+ function ingestLogMetrics(line: LogLine): void {
+   const text = line.text
+   if (state.process?.active && state.process.kind === 'play') {
+-    updateFrameMetrics(state.telemetry, text)
++    if (updateFrameMetrics(state.telemetry, text)) recordSample(state.telemetry.fps)
++    ingestTest(text)
+   }
+   if (state.process?.active && state.process.kind === 'shaders' && state.shaderStats.ingest(text)) updateShaderDrawer()
+ }
+--- a/launcher/tests/quick-play.test.mjs
++++ b/launcher/tests/quick-play.test.mjs
+@@ -24,6 +24,7 @@
+       for (const payload of duringLoad) listeners.get('process-status')({ payload })
+     },
+     tab: 'Play', telemetry: {}, window: { addEventListener() {}, setTimeout() {} },
++    installGuide() {}, endSamples() {}, stopTest() {}, document: { addEventListener() {} },
+     mountShell() {}, startBootSplash() {}, playBrandIntro() {}, wireEvents() {}, applyThemeToDocument() {}, applyUiScale() {},
+     renderPane() { mounted = true }, syncWindowMaxState() {}, drawUpdateUi() {},
+     refreshReady() {}, refreshSettings() {}, refreshBindings() {}, refreshSetup() {},
+--- a/launcher/src/types.ts
++++ b/launcher/src/types.ts
+@@ -51,6 +51,9 @@
+   subrenderWorkers: number
+   lazyPipelines: boolean
+   prepareMode: 'full' | 'balanced' | 'fast'
++  panelAnchor: string
++  panelHidden: string
++  panelAlpha: number
+   perfOverlay: boolean
+   hidePipelineBanner: boolean
+   autoMinimize: boolean
+--- a/launcher/src-tauri/src/config.rs
++++ b/launcher/src-tauri/src/config.rs
+@@ -95,6 +95,9 @@
+     pub subrender_workers: u8,
+     pub lazy_pipelines: bool,
+     pub prepare_mode: String,
++    pub panel_anchor: String,
++    pub panel_hidden: String,
++    pub panel_alpha: u8,
+     pub perf_overlay: bool,
+     pub hide_pipeline_banner: bool,
+     pub auto_minimize: bool,
+@@ -175,6 +178,9 @@
+             subrender_workers: 0,
+             lazy_pipelines: false,
+             prepare_mode: "full".into(),
++            panel_anchor: String::new(),
++            panel_hidden: String::new(),
++            panel_alpha: 0,
+             perf_overlay: false,
+             hide_pipeline_banner: false,
+             auto_minimize: true,
+--- a/launcher/src-tauri/src/process/tests_contract.rs
++++ b/launcher/src-tauri/src/process/tests_contract.rs
+@@ -146,6 +146,9 @@
+         subrender_workers: 5,
+         lazy_pipelines: true,
+         prepare_mode: "balanced".into(),
++        panel_anchor: String::new(),
++            panel_hidden: String::new(),
++            panel_alpha: 0,
+         perf_overlay: true,
+         hide_pipeline_banner: true,
+         game_language: "pt-BR".into(),
+--- a/launcher/src-tauri/src/process/environment.rs
++++ b/launcher/src-tauri/src/process/environment.rs
+@@ -328,6 +328,10 @@
+             child.env("LARP_MNK_BINDINGS", bindings);
+         }
+         child.env("LARP_OVERLAY_THEME", overlay_theme_env(&config.theme));
++        // Empty selects the ordinary F10 corner and clears inherited overrides.
++        child.env("NESEED_PANEL_ANCHOR", &launch.panel_anchor);
++        child.env("NESEED_PANEL_HIDDEN", &launch.panel_hidden);
++        child.env("NESEED_PANEL_ALPHA", launch.panel_alpha.to_string());
+     }
+ 
+     // Balanced looks up Play's warm manifest before checking previously drawn shaders.
+--- a/crates/larp-gpu/src/overlay/fit.rs
++++ b/crates/larp-gpu/src/overlay/fit.rs
+@@ -42,6 +42,32 @@
+     Some(Fit { x, y, scale, most: SIZE.width })
+ }
+ 
++fn parse_anchor(value: &str) -> Option<(u32, u32)> {
++    let (a, b) = value.split_once(',')?;
++    let (x, y) = (a.parse::<u32>().ok()?, b.parse::<u32>().ok()?);
++    (x <= 100 && y <= 100).then_some((x, y))
++}
++
++fn anchor() -> Option<(u32, u32)> {
++    static SAVED: std::sync::OnceLock<Option<(u32, u32)>> = std::sync::OnceLock::new();
++    *SAVED.get_or_init(|| parse_anchor(&std::env::var("NESEED_PANEL_ANCHOR").ok()?))
++}
++
++fn axis(screen: u32, panel: u32, inset: u32, percent: u32) -> u32 {
++    let travel = screen.saturating_sub(panel).saturating_sub(inset * 2);
++    inset + ((u64::from(travel) * u64::from(percent) + 50) / 100) as u32
++}
++
++#[test]
++fn studio_coordinates() {
++    assert_eq!(parse_anchor("100,0"), Some((100, 0)));
++    for bad in ["", "-1,1", "101,9", "2,1,1"] { assert_eq!(parse_anchor(bad), None); }
++    assert_eq!(axis(1920, 320, 10, 0), 10);
++    assert_eq!(axis(1920, 320, 10, 50), 800);
++    assert_eq!(axis(1920, 320, 10, 100), 1590);
++    assert_eq!(axis(720, 698, 11, 100), 11);
++}
++
+ pub(super) fn corner((width, height): (u32, u32), size: Size, percent: u32, position: PanelPosition) -> Option<Fit> {
+     if width == 0 || height == 0 || size.width <= 0.0 || size.height <= 0.0 {
+         return None;
+@@ -63,6 +89,13 @@
+         PanelPosition::TopLeft | PanelPosition::TopRight => inset,
+         _ => height - inset - (size.height * scale).round() as u32,
+     };
++    let (x, y) = match anchor() {
++        Some((px, py)) => (
++            axis(width, (size.width * scale).round() as u32, inset, px),
++            axis(height, (size.height * scale).round() as u32, inset, py),
++        ),
++        None => (x, y),
++    };
+     Some(Fit { x, y, scale, most: size.width })
+ }
+ 
+@@ -77,6 +110,12 @@
+ 
+ impl Room {
+     pub fn reserve(&mut self, position: PanelPosition, fit: Fit, width: u32, height: u32) {
++        if let Some((px, _)) = anchor() {
++            if px < 50 { self.corner_right = fit.x + width; }
++            else { self.corner_left = Some(fit.x); }
++            self.corner_bottom = fit.y + height;
++            return;
++        }
+         match position {
+             PanelPosition::TopLeft => self.corner_right = fit.x + width,
+             PanelPosition::TopRight => self.corner_left = Some(fit.x),
+--- a/launcher/tests/budget.test.mjs
++++ b/launcher/tests/budget.test.mjs
+@@ -548,7 +548,10 @@
+   app.applyConsoleProfile('ps5-pro')
+   app.applyGraphicsPreset('quality')
+   app.handleFitAction('trim-fit')
+-  assert.equal(app.graphicsPresets().find(app.matchesPreset).id, 'max-fps')
++  // The compact 8 GB Performance tier now lowers textures before Max FPS.
++  assert.equal(app.graphicsPresets().find(app.matchesPreset).id, 'performance')
++  assert.equal(app.values.texture_detail, '1 level down')
++  assert.notEqual(app.currentFit().verdict, 'over')
+   const edits = { lod_scale: '75%', crowd_density: '50%', traffic_density: '75%' }
+   Object.assign(app.values, edits)
+   app.pendingSettingWrites.draw_scale = '80%'
+@@ -582,7 +585,7 @@
+   for (const [gb, resolution, profile, tier] of [
+     [9, 'default', 'series-x', 'quality'],
+     [8, 'default', 'series-s', 'quality'],
+-    [8, '3840x2160', 'series-s', 'max-fps'],
++    [8, '3840x2160', 'series-s', 'performance'],
+   ]) {
+     const app = fixture()
+     app.values = {}
+--- a/crates/larp-gpu/src/overlay/copy.rs
++++ b/crates/larp-gpu/src/overlay/copy.rs
+@@ -27,7 +27,13 @@
+             Place::Middle => (super::menu_scale(), PanelPosition::TopLeft),
+             _ => (100, PanelPosition::TopLeft),
+         };
+-        Self { size, percent, position, opacity: super::overlay_opacity() }
++        static CUSTOM: std::sync::OnceLock<Option<u32>> = std::sync::OnceLock::new();
++        let opacity = if place == Place::Corner {
++            let custom = CUSTOM.get_or_init(|| std::env::var("NESEED_PANEL_ALPHA").ok()?
++                .parse::<u32>().ok().filter(|n| (40..=100).contains(n)));
++            (*custom).unwrap_or_else(super::overlay_opacity)
++        } else { super::overlay_opacity() };
++        Self { size, percent, position, opacity }
+     }
+ }
+ 
+--- a/crates/larp-overlay/src/perf/layout.rs
++++ b/crates/larp-overlay/src/perf/layout.rs
+@@ -1,3 +1,9 @@
++fn visible(metric: &str) -> bool {
++    static HIDDEN: std::sync::OnceLock<String> = std::sync::OnceLock::new();
++    !HIDDEN.get_or_init(|| std::env::var("NESEED_PANEL_HIDDEN").unwrap_or_default())
++        .split(',').any(|item| item == metric)
++}
++
+ use super::{Cpu, FrameGeneration, FrameWarp, Full, Lows, PerfView, Pipelines, Vram};
+ use crate::text::{self, Face, TextStyle};
+ use crate::{Pool, Rect, Size, count};
+@@ -56,14 +62,14 @@
+         if let Some(displayed) = fg.map(|f| f.fps).or(view.fps) {
+             layout.push(8.0, 40.0, Block::Rate { displayed, real: fg.and(view.fps) });
+         }
+-        if view.render.is_some() || fg.is_some() {
++        if visible("resolution") && (view.render.is_some() || fg.is_some()) {
+             layout.push(9.0, ROW, Block::Resolution(view.render, fg));
+         }
+         if full.is_some() {
+-            if !view.frames_ms.is_empty() {
++            if visible("graph") && !view.frames_ms.is_empty() {
+                 layout.push(10.0, CAPTION + 80.0, Block::Graph(view));
+             }
+-            if let Some(lows) = view.lows {
++            if let Some(lows) = view.lows.filter(|_| visible("lows")) {
+                 layout.push(9.0, ROW * 2.0, Block::Lows(lows));
+             }
+         }
+@@ -80,12 +86,12 @@
+         }
+         if let Some(full) = full {
+             layout.resources(full);
+-            if let Some(warp) = &full.frame_warp {
++            if let Some(warp) = full.frame_warp.as_ref().filter(|_| visible("extras")) {
+                 layout.warp(warp);
+             }
+-            layout.pipelines(full.pipelines);
++            if visible("extras") { layout.pipelines(full.pipelines); }
+             layout.size.height += 14.0;
+-        } else if view.frames_ms.is_empty() {
++        } else if !visible("graph") || view.frames_ms.is_empty() {
+             layout.size.height += 12.0;
+         } else {
+             let gap = if view.limiter.is_some() { 0.0 } else { 10.0 };
+@@ -114,10 +120,10 @@
+     }
+ 
+     fn resources(&mut self, full: &'a Full) {
+-        if let Some(gpu) = full.gpu_percent {
++        if let Some(gpu) = full.gpu_percent.filter(|_| visible("gpu")) {
+             self.meter("GPU", percent(gpu), Some(gpu / 100.0), false);
+         }
+-        if let Some(Cpu { own, pc, busiest_thread }) = full.cpu {
++        if let Some(Cpu { own, pc, busiest_thread }) = full.cpu.filter(|_| visible("cpu")) {
+             self.meter("CPU", percent(own), Some(own / 100.0), own >= 90.0);
+             if pc >= 90.0 || pc - own >= 20.0 {
+                 self.meter("Whole PC", percent(pc), Some(pc / 100.0), pc >= 90.0);
+@@ -126,11 +132,14 @@
+                 self.meter("Busiest thread", percent(thread), Some(thread / 100.0), thread >= 90.0);
+             }
+         }
++        if visible("ram") {
+         let ram = (full.ram_total > 0).then(|| full.ram as f32 / full.ram_total as f32);
+         self.meter("RAM", format!("{:.1} GB", gb(full.ram)), ram, ram.is_some_and(|f| f >= 1.0));
+-        if let Some(mb) = full.copied_mb {
++        }
++        if let Some(mb) = full.copied_mb.filter(|_| visible("extras")) {
+             self.line(3.0, "Copied per frame", format!("{mb:.1} MB"), false);
+         }
++        if !visible("vram") { return; }
+         if let Some(vram) = &full.vram {
+             let rows = pool_rows(&vram.pools, self.size.width - 2.0 * PAD).count() as f32;
+             let legend = if rows > 0.0 { 8.0 + rows * (ROW + 1.0) - 1.0 } else { 0.0 };
+--- a/launcher/src/pages/system.ts
++++ b/launcher/src/pages/system.ts
+@@ -1,3 +1,4 @@
++import { safetyPanel, wireSafety } from '../safety'
+ import { renderRunnerSetup, setupReport } from '../runner-settings'
+ import { backendText } from '../backend-text'
+ import { icons } from '../controls'
+@@ -578,6 +579,7 @@
+         <button type="button" class="btn" id="setup-recheck" data-action="setup-recheck">${icons.refresh}<span>${tx('Recheck all')}</span></button>
+       </div>
+       ${renderHardware()}
++      ${safetyPanel()}
+       <div class="page-cols"><div class="page-main">
+       <div id="play-facts" hidden></div>
+       ${state.boot?.platform?.runnerChoices.length ? renderRunnerSetup() : ''}
+@@ -617,6 +619,7 @@
+     if (checks) checks.ontoggle = () => {
+       if (checks.isConnected) state.passedChecksOpen = checks.open
+     }
++    wireSafety()
+     wireComponentMenus()
+     drawRuntimeProgress()
+   },
+--- a/launcher/src-tauri/src/main.rs
++++ b/launcher/src-tauri/src/main.rs
+@@ -214,6 +214,19 @@
+ }
+ 
+ #[tauri::command]
++async fn check_neseed_core() -> Reply<bool> {
++    async_runtime::spawn_blocking(|| -> Reply<bool> {
++        use sha2::{Digest, Sha256};
++        let expected = option_env!("NESEED_CORE_HASH").ok_or("Missing build checksum")?;
++        let path = std::env::current_exe().map_err(|e|e.to_string())?.with_file_name("vodka.exe");
++        let mut file = std::fs::File::open(path).map_err(|e|e.to_string())?;
++        let mut digest = Sha256::new();
++        std::io::copy(&mut file, &mut digest).map_err(|e|e.to_string())?;
++        Ok(format!("{:x}", digest.finalize()).eq_ignore_ascii_case(expected))
++    }).await.map_err(|e|e.to_string())?
++}
++
++#[tauri::command]
+ fn check_path(key: String, path: PathBuf) -> Reply<()> {
+     reply(platform::check_path(&key, &path))
+ }
+@@ -1033,6 +1046,7 @@
+             platform::install_compiler_ipc,
+             platform::import_launcher_settings,
+             hardware_info,
++            check_neseed_core,
+             check_path,
+             first_run::inspect_game_dir,
+             save_config,
+--- a/launcher/tests/system-saves.test.mjs
++++ b/launcher/tests/system-saves.test.mjs
+@@ -5,7 +5,7 @@
+ import { launcherScript, statements } from './launcher-source.mjs'
+ import { t } from '../src/i18n.ts'
+ 
+-const names = ['esc', 'tx', 'renderSetup', 'renderHardware', 'renderSetupRow', 'renderRuntimeRow', 'renderRuntimes',
++const names = ['safetyPanel', 'esc', 'tx', 'renderSetup', 'renderHardware', 'renderSetupRow', 'renderRuntimeRow', 'renderRuntimes',
+   'renderRuntimeBadgeHtml', 'runtimeDot', 'runSetupAction', 'applySetupFix', 'reviewSetupChange', 'applyAllSetupFixes', 'compactGpuName', 'formatBytes', 'larpRootDir',
+   'isBulkSetupFix', 'confirmSaveImport', 'confirmSaveRestore', 'slotCount', 'saveDate']
+ const functions = statements.filter(n => ts.isFunctionDeclaration(n) && names.includes(n.name.text))
+@@ -17,7 +17,8 @@
+   const packages = [pkg('core', 'Verified'), pkg('fx', 'Installed'), pkg('extra', 'Missing')]
+   const check = (status, id) => ({ status, id, title: id, detail: 'Details' })
+   const s = {
+-    config: { paths: { larpExe: '/install/vodka.exe' } },
++    checking: false, coreText: () => 'SHA-256', sessions: () => [], enabled: () => false,
++    config: { paths: { dataDir: 'local-saves', larpExe: '/install/vodka.exe' } },
+     packages, runtimesChecked: true,
+     hardware: { logicalCores: 12, os: 'Example OS', vramBytes: 8 * 2 ** 30, gpu: 'Example GPU' },
+     setupChecks: [check('ok', 'passed'), check('info', 'note'),

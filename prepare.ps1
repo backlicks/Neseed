@@ -5,6 +5,11 @@ $patch = Join-Path $PSScriptRoot 'optimization.patch'
 git -C $src apply --no-index --ignore-space-change --whitespace=nowarn $patch
 if ($LASTEXITCODE -ne 0) { throw 'Optimization patch failed' }
 Copy-Item "$PSScriptRoot/guide.ts","$PSScriptRoot/guide.css" -Destination "$src/launcher/src/" -Force
+$featurePatch = Join-Path $PSScriptRoot 'performance.patch'
+[IO.File]::WriteAllText($featurePatch, [IO.File]::ReadAllText($featurePatch).Replace("`r`n","`n"))
+git -C $src apply --no-index --ignore-space-change --whitespace=nowarn $featurePatch
+if ($LASTEXITCODE -ne 0) { throw 'Performance patch failed' }
+Copy-Item "$PSScriptRoot/smart.ts","$PSScriptRoot/features.ts","$PSScriptRoot/features.css","$PSScriptRoot/benchmark.ts","$PSScriptRoot/optimize.ts","$PSScriptRoot/looks.ts","$PSScriptRoot/looks.css","$PSScriptRoot/safety.ts" -Destination "$src/launcher/src/" -Force
 foreach ($file in @('launcher/src-tauri/tauri.conf.json','launcher/src-tauri/Cargo.toml','launcher/package.json','apps/larp/Cargo.toml','launcher/src-tauri/Cargo.lock','Cargo.lock')) {
   $path = Join-Path $src $file
   $s = [IO.File]::ReadAllText($path)
@@ -26,3 +31,6 @@ $end = $s.IndexOf('/// Resolve the selected tag again.', $start)
 if ($start -lt 0 -or $end -lt 0) {throw 'Update code changed'}
 $s = $s.Substring(0,$start) + "    let package = download(&info)?;`n    Ok((info, package))`n}`n`n" + $s.Substring($end)
 [IO.File]::WriteAllText($path,$s)
+
+Copy-Item "$PSScriptRoot/performance.test.mjs" -Destination "$src/launcher/tests/" -Force
+Copy-Item "$PSScriptRoot/boot-splash.css" -Destination "$src/launcher/public/boot-splash.css" -Force

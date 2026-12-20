@@ -1,0 +1,30 @@
+#ne-launch{background:#123a72;color:#99d0ff;border:1px solid #3475cd;border-radius:8px;cursor:pointer;font:700 14px 'Segoe UI',sans-serif;padding:7px 10px}
+#ne-tools{position:fixed;inset:0;margin:auto;box-sizing:border-box;width:min(560px,94vw);max-height:92vh;overflow:auto;background:radial-gradient(ellipse at 90% 0,#102950,transparent 55%),#080f1c;color:#f2f7ff;border:1px solid #2d4d74;border-radius:20px;padding:22px;box-shadow:0 24px 80px #0009;font:15px/1.45 'Segoe UI',sans-serif;text-align:left;color-scheme:dark;user-select:text}
+#ne-tools::backdrop{background:#02060ddd}
+#ne-tools header,#ne-tools footer,#ne-tools nav,#ne-tools label,#ne-tools .ne-row{display:flex;align-items:center;gap:8px;position:static;background:none;padding:0;height:auto}
+#ne-tools header{font-size:20px;font-weight:800}
+#ne-tools small{font-size:13px;color:#a6c4e7}
+#ne-tools header small{font-size:11px;letter-spacing:2px}
+#ne-close,#ne-save{margin-left:auto}
+#ne-tools button,#ne-tools select{background:#15253d;color:#edf6ff;border:1px solid #2b4566;border-radius:8px;font:600 14px 'Segoe UI',sans-serif;padding:8px 12px;cursor:pointer}
+#ne-tools nav{margin-top:16px}
+#ne-tools nav button{flex:1}
+#ne-tools #ne-save,#ne-tools button[aria-pressed=true],#ne-tools button:hover{background:#1564e0;color:white}
+#ne-tools button:disabled{opacity:.45;cursor:default}
+#ne-tools .ne-card{border:1px solid #245ca2;border-radius:14px;background:linear-gradient(115deg,#102d56,#0a192e);padding:16px;margin:12px 0}
+#ne-tools label,#ne-tools .ne-row{justify-content:space-between;margin:9px 0}
+#ne-tools input{accent-color:#238afa;width:20px;height:20px}
+#ne-tools h2,#ne-tools h3{margin:12px 0}
+#ne-tools p{margin:12px 0;color:#ccdaee}
+#ne-tools [hidden]{display:none}
+#ne-tools #ne-map{position:relative;box-sizing:border-box;width:min(100%,360px);aspect-ratio:16/9;margin:0 auto;border:0;border-radius:10px;overflow:hidden;background:linear-gradient(90deg,#3887ff22 1px,transparent 1px) 50% 50%/12.5% 100%,linear-gradient(#3887ff22 1px,transparent 1px) 50% 50%/100% 20%,radial-gradient(ellipse at center,#153a67,#081426);box-shadow:inset 0 0 0 1px #326197;touch-action:none;user-select:none;cursor:crosshair;-webkit-app-region:no-drag}
+#ne-tools #ne-marker{position:absolute;margin:0;padding:5px 9px;border:1px solid #67bbff;background:#0860ce;color:#fff;cursor:grab;white-space:nowrap;touch-action:none;font-weight:800;max-width:100%;outline-offset:-3px}
+#ne-tools #ne-map:active,#ne-tools #ne-map:active #ne-marker{cursor:grabbing}
+#ne-tools #ne-coords{font-variant-numeric:tabular-nums;color:#a6cfff}
+#ne-tools #opt-apply{background:#1564e0;color:white;margin-left:auto}
+#ne-tools #opt-apply:disabled{background:#203654}
+#ne-tools nav{flex-wrap:wrap}
+#ne-tools #opt-data{font-variant-numeric:tabular-nums}
+#ne-tools #opt-data b{font-size:21px}
+#ne-tools #opt-plan .ne-card{font-size:14px;padding:8px 14px}
+#ne-tools #opt-plan .ne-row{margin:5px 0}

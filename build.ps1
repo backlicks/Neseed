@@ -22,12 +22,14 @@ rustup toolchain install 1.98.1 --profile minimal --target x86_64-pc-windows-msv
 Push-Location launcher
 npx --yes pnpm@10 install --frozen-lockfile
 npm run build
-Push-Location src-tauri
-cargo +1.98.1 build --release --locked
-Pop-Location
 Pop-Location
 $env:RUSTFLAGS = '-C target-cpu=x86-64-v3'
 cargo +1.98.1 build --release --locked --target x86_64-pc-windows-msvc -p larp
+Remove-Item Env:RUSTFLAGS
+$env:NESEED_CORE_HASH = (Get-FileHash "$src/target/x86_64-pc-windows-msvc/release/vodka.exe" -Algorithm SHA256).Hash
+Push-Location launcher/src-tauri
+cargo +1.98.1 build --release --locked
+Pop-Location
 Pop-Location
 Invoke-WebRequest https://github.com/skuza-oss/vodka/releases/download/v0.8.1/vodka-win64.zip -OutFile work/upstream.zip
 if ((Get-FileHash work/upstream.zip).Hash -ne 'e12bd35aa927ef22825e6ae130b85f83de66baf06bf6e869c755f0d3662de040') { throw 'Unexpected runtime checksum' }
