@@ -1,34 +1,46 @@
 --- a/launcher/src/graphics-presets.ts
 +++ b/launcher/src/graphics-presets.ts
-@@ -126,16 +126,18 @@
+@@ -124,18 +124,27 @@
+ 
+ export function graphicsPresets() {
    const nvidia = isNvidiaGpu()
-   const fg = smartFrameGeneration()
+-  const fg = smartFrameGeneration()
++  const gtx = /\bGTX\s*1660\s*Ti\b/i.test(state.hardware?.gpu ?? '')
++  const fg: GraphicsPreset = gtx
++    ? { launch: { useMfgUnlocker: false }, settings: { frame_generator: 'fsr', frame_generation: 'off' } }
++    : smartFrameGeneration()
    const pins = presetOverrides()
 +  const bytes = state.hardware?.vramBytes ?? 0
    return profiles.map(profile => {
 +    const compact = profile.id === 'performance' && bytes > 0 && bytes <= 8 * 2 ** 30
      const settings: Values = {
        ...fg.settings,
-       upscaler: nvidia ? 'dlss' : 'fsr', upscaler_mode: profile.mode,
+-      upscaler: nvidia ? 'dlss' : 'fsr', upscaler_mode: profile.mode,
 -      texture_detail: profile.id === 'max-fps' ? '1 level down' : 'full',
 -      draw_scale: profile.draw, lod_scale: 'default',
 -      crowd_density: profile.density, traffic_density: profile.density,
++      upscaler: nvidia && !gtx ? 'dlss' : 'fsr', upscaler_mode: profile.mode,
 +      texture_detail: compact || profile.id === 'max-fps' ? '1 level down' : 'full',
 +      draw_scale: compact ? '60%' : profile.draw, lod_scale: 'default',
 +      crowd_density: compact ? '40%' : profile.density, traffic_density: compact ? '40%' : profile.density,
      }
++    const light = gtx && profile.id === 'max-fps'
++    if (light) Object.assign(settings, {
++      texture_detail: '2 levels down', draw_scale: '40%', crowd_density: '25%', traffic_density: '25%',
++    })
      for (const key of pins) delete settings[key]
 -    return { ...profile, launch: fg.launch, settings }
-+    return { ...profile, hint: compact ? 'Reduced textures and distance for GPUs up to 8 GB.' : profile.hint, launch: fg.launch, settings }
++    return { ...profile, hint: light ? 'GTX 1660 Ti: lighter textures, FSR Performance, frame generation off.' : compact ? 'Reduced textures and distance for GPUs up to 8 GB.' : profile.hint, launch: fg.launch, settings }
    })
  }
  
 --- a/launcher/src/locales/ru.ts
 +++ b/launcher/src/locales/ru.ts
-@@ -251,6 +251,7 @@
+@@ -251,6 +251,8 @@
    "VSync frame divider (1 = full refresh rate, 2 = half).": "Делитель VSync (1 = полная частота обновления, 2 = половина).",
    "Max FPS": "Макс. FPS",
    "Highest FPS for 8 GB GPUs. Softer image.": "Максимум FPS на видеокартах с 8 ГБ. Изображение менее чёткое.",
++  "GTX 1660 Ti: lighter textures, FSR Performance, frame generation off.": "GTX 1660 Ti • FSR в режиме производительности, облегчённые текстуры, генерация кадров отключена.",
 +  "Reduced textures and distance for GPUs up to 8 GB.": "До 8 ГБ видеопамяти. Текстуры на уровень ниже, дальность 60%, плотность людей и машин 40%.",
    "Smooth FPS with clean visuals.": "Плавная игра и чистое изображение.",
    "Best mix of sharpness and FPS.": "Лучший баланс чёткости и FPS.",
@@ -46,6 +58,32 @@
    app.config.launch.resolution = '1280x720'
    Object.assign(app.values, { frame_rate: '60', hdr: 'off', motion_blur: 'off', depth_of_field: 'on', frame_generation: 'off' })
    assert.equal(app.graphicsPresets().find(app.matchesPreset).id, 'performance')
+@@ -395,3 +399,25 @@
+   s.runtimeAuto = { manages: () => false, queuedIds: [] }
+   assert.match(s.renderDlssRuntimeCallouts(), /data-runtime="dlss"/)
+ })
++
++test('GTX 1660 Ti uses FSR and a lighter max-fps profile without changing resolution or cap', () => {
++  const app = fixture('turing')
++  app.hardware.gpu = 'NVIDIA GeForce GTX 1660 Ti'
++  app.hardware.vramBytes = 6 * 2 ** 30
++  for (const p of app.graphicsPresets()) {
++    assert.equal(p.settings.upscaler, 'fsr')
++    assert.equal(p.settings.frame_generation, 'off')
++    assert.equal(p.settings.frame_generator, 'fsr')
++    assert.equal(p.launch.useMfgUnlocker, false)
++  }
++  app.applyGraphicsPreset('max-fps')
++  assert.equal(app.values.texture_detail, '2 levels down')
++  assert.equal(app.values.draw_scale, '40%')
++  assert.equal(app.values.crowd_density, '25%')
++  assert.equal(app.values.traffic_density, '25%')
++  assert.equal(app.values.frame_rate, '40')
++  assert.equal(app.values.upscaler_mode, 'performance')
++  assert.equal(app.config.launch.resolution, 'default')
++  app.hardware.gpu = 'NVIDIA GeForce RTX 4070 Laptop GPU'
++  assert.equal(app.graphicsPresets()[0].settings.upscaler, 'dlss')
++})
 --- a/crates/larp-overlay/src/perf/graph.rs
 +++ b/crates/larp-overlay/src/perf/graph.rs
 @@ -28,9 +28,16 @@
