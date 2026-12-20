@@ -92,3 +92,14 @@ test('daily snapshot skips empty and unchanged saves and respects the one-day li
   assert.equal(backups.length,1)
   assert.equal(backups[0].dir,'my-saves')
 })
+import {encodeProfile,decodeProfile} from '../src/share.ts'
+const catalog=new Map([['draw_scale',{choices:['30%','70%']}],['motion_blur',{choices:['off','on']}],['path',{choices:['private']}]])
+test('NS1 sends only graphics, preserves default and explicit values',()=>{
+  const code=encodeProfile(catalog,k=>k==='draw_scale'?'70%':k==='path'?'private':'default')
+  assert.ok(!atob(code.slice(4)).includes('private'))
+  assert.deepEqual(decodeProfile(code,catalog),{draw_scale:'70%',motion_blur:'default'})
+})
+test('NS1 rejects unrecognized, oversized and incompatible settings',()=>{
+  for(const code of ['NS1-abc','NS2-AA==','NS1-'+ 'A'.repeat(2000),encodeProfile(catalog,()=>'<script>'),encodeProfile(new Map(),()=>null)])
+    assert.throws(()=>decodeProfile(code,catalog))
+})
