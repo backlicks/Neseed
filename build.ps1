@@ -10,6 +10,7 @@ if ((Get-FileHash work/base.zip).Hash -ne '9b72e0cf2ccc2e3f5603d0d6c433114027abb
 tar -xf work/base.zip -C work
 $src = (Get-ChildItem work -Directory | Select-Object -First 1).FullName
 tar -xf Neseed-changes.zip -C $src
+& ./prepare.ps1 -src $src -version $version
 if ((Get-Content "$src/launcher/src-tauri/tauri.conf.json" -Raw | ConvertFrom-Json).version -ne $version) { throw 'Version mismatch' }
 $env:VODKA_BUILD_ID = "$(git rev-parse --short=12 HEAD)-$(Get-Date -Format yyyyMMddHHmmss)"
 $env:VODKA_SOURCE_COMMIT = git rev-parse HEAD
@@ -41,4 +42,5 @@ foreach ($exe in @('vodka.exe','vodka-launcher.exe')) {
   if (![Text.Encoding]::ASCII.GetString($bytes).Contains("VODKA-BUILD-ID:$($env:VODKA_BUILD_ID);")) {throw "Invalid build stamp on $exe"}
 }
 Compress-Archive -Path work/package/* -DestinationPath release/Neseed-win64.zip -Force
-Get-ChildItem release/*.zip | ForEach-Object { "$((Get-FileHash $_.FullName).Hash.ToLowerInvariant())  $($_.Name)" } | Set-Content release/SHA256SUMS.txt -Encoding ascii
+. ./installer.ps1
+Get-ChildItem release/* -Include *.zip,*.exe | ForEach-Object { "$((Get-FileHash $_.FullName).Hash.ToLowerInvariant())  $($_.Name)" } | Set-Content release/SHA256SUMS.txt -Encoding ascii

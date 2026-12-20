@@ -1,0 +1,23 @@
+param([string]$src,[string]$version)
+$ErrorActionPreference = 'Stop'
+foreach ($file in @('launcher/src-tauri/tauri.conf.json','launcher/src-tauri/Cargo.toml','launcher/package.json','apps/larp/Cargo.toml','launcher/src-tauri/Cargo.lock','Cargo.lock')) {
+  $path = Join-Path $src $file
+  $s = [IO.File]::ReadAllText($path)
+  if ($file.EndsWith('.lock')) {
+    $s = $s -replace '(name = "larp(?:-launcher)?"\r?\nversion = ")0\.8\.2"', ('${1}' + $version + '"')
+  } else {
+    $s = $s.Replace('"0.8.2"', '"' + $version + '"')
+  }
+  [IO.File]::WriteAllText($path,$s)
+}
+$path = Join-Path $src 'launcher/src-tauri/src/updater/install.rs'
+$s = [IO.File]::ReadAllText($path)
+$s = $s.Replace('let canonical = root.join("vodka-launcher.exe");','let canonical = root.join("Neseed.exe");')
+[IO.File]::WriteAllText($path,$s)
+$path = Join-Path $src 'launcher/src-tauri/src/updater.rs'
+$s = [IO.File]::ReadAllText($path)
+$start = $s.IndexOf('    match download(&info) {')
+$end = $s.IndexOf('/// Resolve the selected tag again.', $start)
+if ($start -lt 0 -or $end -lt 0) {throw 'Update code changed'}
+$s = $s.Substring(0,$start) + "    let package = download(&info)?;`n    Ok((info, package))`n}`n`n" + $s.Substring($end)
+[IO.File]::WriteAllText($path,$s)
