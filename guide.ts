@@ -1,7 +1,7 @@
 import { state } from './state'
 import { settingCopy } from './pages/settings/copy'
 import { settingsSections } from './pages/settings/sections'
-import { graphicsPresets, applyGraphicsPreset } from './graphics-presets'
+import { suggested, graphicsPresets, applyGraphicsPreset } from './graphics-presets'
 import { profileEditBlocked } from './render'
 import { clearTrimUndo } from './vram-fit'
 import { esc } from './ui'
@@ -78,12 +78,6 @@ export function catalogue(){
    rows.push({section:'Другие',title:tr(d.label),body:tr(d.description),key:d.key})
  return rows
 }
-export function suggested(gpu:string,bytes:number){
- if(/\bGTX\s*1660\s*Ti\b/i.test(gpu)) return 'max-fps'
- if(!gpu || !Number.isFinite(bytes) || bytes<=0 || !/\b(RTX|Radeon|Arc)\b/i.test(gpu)) return ''
- if(/\bRTX\s*4070\b.*Laptop/i.test(gpu)) return 'performance'
- return bytes<=6*2**30?'max-fps':bytes<=8*2**30?'performance':'balanced'
-}
 const flag='neseed.guide.v1'
 export function installGuide(){
  const box=document.createElement('dialog')
@@ -104,28 +98,30 @@ export function installGuide(){
   let last=''
   function refresh(){
    const gpu=state.hardware?.gpu || '', bytes=state.hardware?.vramBytes || 0
-   const id=suggested(gpu,bytes)
+   const cpu=state.hardware?.cpu || '', threads=state.hardware?.logicalCores || 0
+   const id=suggested(gpu,bytes,cpu,threads)
    const ready=state.settingsLoaded && !profileEditBlocked() && !state.firstRunPending
-   const token=JSON.stringify([gpu,bytes,state.hardwarePending,ready,state.config.activeProfile])
+   const token=JSON.stringify([gpu,bytes,cpu,threads,state.hardwarePending,ready,state.config.activeProfile])
    if(token===last)return
    last=token
    const card=box.querySelector('section')!
    const preset=!state.hardwarePending && id && graphicsPresets().find(p=>p.id===id)
    card.innerHTML='<strong>'+esc(gpu || (state.hardwarePending?'Определяем видеокарту…':'Видеокарта не определена'))+(bytes?' · '+(bytes/2**30).toFixed(1)+' ГБ':'')+'</strong>'
+   if(cpu || threads)card.innerHTML+='<small>'+esc(cpu || 'CPU')+' · Доступно потоков: '+threads+'</small>'
    if(!preset){
     if(!state.hardwarePending)card.innerHTML+='<p>Недостаточно данных для подбора. Проверь видеокарту в разделе «Система».</p>'
     return
    }
    const v=preset.settings
    const desc=[v.upscaler?.toUpperCase(),v.upscaler_mode && tr(v.upscaler_mode), 'текстуры '+tr(v.texture_detail),'дальность '+v.draw_scale,'люди и машины '+v.crowd_density,v.frame_generation && 'генерация кадров '+tr(v.frame_generation),v.frame_generator?.toUpperCase()].filter(Boolean).join(' · ')
-   card.innerHTML+=`<h3>Рекомендуем начать с «${esc(tr(preset.label))}»</h3><p>${esc(desc)}</p><small>Разрешение и лимит FPS сохранятся. ${/1660/i.test(gpu)?'Попробуй Series S, 1600×900 и 30 FPS.':''}</small>`
+   card.innerHTML+=`<h3>Рекомендуем начать с «${esc(tr(preset.label))}»</h3><p>${esc(desc)}</p><small>Разрешение и лимит FPS сохранятся. ${/GTX/i.test(gpu)?'Попробуй Series S, 1600×900 и 30 FPS.':''}</small>`
    if(!ready){card.innerHTML+='<p>Заверши подготовку и открой «?» при закрытой игре, чтобы применить профиль.</p>';return}
    card.innerHTML+=btn('apply','Применить профиль',true)
    bind('apply',()=>{
     if(profileEditBlocked()||state.firstRunPending||!state.settingsLoaded||state.hardwarePending||gpu!==state.hardware?.gpu||bytes!==state.hardware?.vramBytes){refresh();return}
     clearTrimUndo()
     applyGraphicsPreset(id)
-    last=JSON.stringify([gpu,bytes,state.hardwarePending,true,state.config.activeProfile])
+    last=JSON.stringify([gpu,bytes,cpu,threads,state.hardwarePending,true,state.config.activeProfile])
     card.querySelector('button')!.replaceWith('Профиль выбран. Отмена доступна в разделе «Графика».')
    })
   }

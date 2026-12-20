@@ -1,11 +1,59 @@
 --- a/launcher/src/graphics-presets.ts
 +++ b/launcher/src/graphics-presets.ts
-@@ -124,18 +124,27 @@
+@@ -87,7 +87,7 @@
+   if (!pro && activeConsoleProfile() !== 'ps5-pro') {
+     return { launch: { console: id }, settings: {} }
+   }
+-  const nvidia = isNvidiaGpu()
++  const nvidia = isNvidiaGpu() && !isGTX(state.hardware?.gpu ?? '')
+   const dlss = nvidia && ['default', 'dlss'].includes(settingValue('upscaler'))
+   const settings: Values = {
+     ...proDetail,
+@@ -111,6 +111,9 @@
+ export function smartFrameGeneration(enabled = true): GraphicsPreset {
+   // Keep the unlocker choice: RTX 20/30 load it at launch to switch DLSS on in F10.
+   if (!enabled) return { launch: {}, settings: { frame_generation: 'default' } }
++  if (isGTX(state.hardware?.gpu ?? '')) return {
++    launch: { useMfgUnlocker: false }, settings: { frame_generator: 'fsr', frame_generation: '2x' },
++  }
+   const multiplier = state.config.linux?.pins.frame_generation ?? '2x'
+   const { provider, streamlineReady, mfgReady } = dlssFgStackState(multiplier, 'dlss')
+   // Never trade away the player's neural rendering preference in an automatic preset.
+@@ -122,20 +125,63 @@
+   }
+ }
  
++export function isGTX(name: string) {
++  return /\bGTX(?=\s|\d|$)/i.test(name)
++}
++
++// Conservative starting points, never a compatibility check or FPS estimate.
++export function cpuBudget(cpu: string, threads: number) {
++  const intel = /Intel.*Core/i.test(cpu)
++  const model = intel && cpu.match(/\bi[3579][ -](\d{4,5})/i)
++  const old = model && Number(model[1]) < 8000 && !/\dG\d/i.test(cpu)
++  const mobile = intel && /\d[UY]\b/i.test(cpu)
++  if ((threads > 0 && threads <= 4) || (old && threads <= 8)) return 1
++  if ((threads > 0 && threads <= 8) || mobile || old) return 2
++  return 3
++}
++
++export function suggested(gpu:string, bytes:number, cpu='', threads=0) {
++  const gb = Number.isFinite(bytes) && bytes > 0 ? bytes / 2**30 : 0
++  const budget = cpuBudget(cpu,threads)
++  if (isGTX(gpu)) return gb >= 8 && /GTX\s*(1070|1080)/i.test(gpu) && budget > 1 ? 'performance' : 'max-fps'
++  const rtx = /\bRTX(?=\s|\d|$)/i.test(gpu)
++  if (!rtx && (!gb || !/\b(Radeon|Arc)\b/i.test(gpu))) return ''
++  if (budget === 1 || (gb && gb <= 6) || /RTX\s*(2050|3050)\b/i.test(gpu)) return 'max-fps'
++  if (budget === 2 || gb <= 8 || /RTX\s*(20\d\d|3060|4060|5060)|Laptop|Max-Q/i.test(gpu)) return 'performance'
++  return 'balanced'
++}
++
  export function graphicsPresets() {
    const nvidia = isNvidiaGpu()
 -  const fg = smartFrameGeneration()
-+  const gtx = /\bGTX\s*1660\s*Ti\b/i.test(state.hardware?.gpu ?? '')
++  const gtx = isGTX(state.hardware?.gpu ?? '')
++  const budget = cpuBudget(state.hardware?.cpu ?? '',state.hardware?.logicalCores ?? 0)
 +  const fg: GraphicsPreset = gtx
 +    ? { launch: { useMfgUnlocker: false }, settings: { frame_generator: 'fsr', frame_generation: 'off' } }
 +    : smartFrameGeneration()
@@ -24,13 +72,20 @@
 +      draw_scale: compact ? '60%' : profile.draw, lod_scale: 'default',
 +      crowd_density: compact ? '40%' : profile.density, traffic_density: compact ? '40%' : profile.density,
      }
-+    const light = gtx && profile.id === 'max-fps'
++    const light = (gtx || (bytes > 0 && bytes <= 6 * 2**30)) && profile.id === 'max-fps'
 +    if (light) Object.assign(settings, {
 +      texture_detail: '2 levels down', draw_scale: '40%', crowd_density: '25%', traffic_density: '25%',
 +    })
++    const tuneCPU = budget < 3 && profile.id !== 'quality'
++    if (tuneCPU) {
++      const limit = (v:string, max:number) => Math.min(parseInt(v,10),max) + '%'
++      settings.draw_scale = limit(settings.draw_scale, budget === 1 ? 40 : 60)
++      settings.traffic_density = settings.crowd_density = limit(settings.crowd_density,budget === 1 ? 25 : 40)
++    }
++    if (light && bytes > 0 && bytes <= 4 * 2**30) settings.draw_scale = '30%'
      for (const key of pins) delete settings[key]
 -    return { ...profile, launch: fg.launch, settings }
-+    return { ...profile, hint: light ? 'GTX 1660 Ti: lighter textures, FSR Performance, frame generation off.' : compact ? 'Reduced textures and distance for GPUs up to 8 GB.' : profile.hint, launch: fg.launch, settings }
++    return { ...profile, hint: light || tuneCPU || gtx ? [settings.upscaler?.toUpperCase(), t('Draw distance') + ' ' + settings.draw_scale, t('Pedestrian density') + ' ' + settings.crowd_density].filter(Boolean).join(' · ') : compact ? 'Reduced textures and distance for GPUs up to 8 GB.' : profile.hint, launch: fg.launch, settings }
    })
  }
  
@@ -45,67 +100,6 @@
    "Smooth FPS with clean visuals.": "Плавная игра и чистое изображение.",
    "Best mix of sharpness and FPS.": "Лучший баланс чёткости и FPS.",
    "Full draw distance, crowds, and sharp upscaling.": "Максимальная дальность прорисовки, плотная толпа и чёткое изображение после масштабирования.",
---- a/launcher/tests/graphics-presets.test.mjs
-+++ b/launcher/tests/graphics-presets.test.mjs
-@@ -286,6 +286,10 @@
-   assert.match(app.renderConsoleProfileControl(), /quick-hint reason">Needs 12 GB VRAM/)
-   assert.equal(app.config.activeProfile, 'Mine')
-   app.applyGraphicsPreset('performance')
-+  assert.equal(app.values.texture_detail, '1 level down')
-+  assert.equal(app.values.draw_scale, '60%')
-+  assert.equal(app.values.crowd_density, '40%')
-+  assert.equal(app.values.traffic_density, '40%')
-   app.config.launch.resolution = '1280x720'
-   Object.assign(app.values, { frame_rate: '60', hdr: 'off', motion_blur: 'off', depth_of_field: 'on', frame_generation: 'off' })
-   assert.equal(app.graphicsPresets().find(app.matchesPreset).id, 'performance')
-@@ -395,3 +399,25 @@
-   s.runtimeAuto = { manages: () => false, queuedIds: [] }
-   assert.match(s.renderDlssRuntimeCallouts(), /data-runtime="dlss"/)
- })
-+
-+test('GTX 1660 Ti uses FSR and a lighter max-fps profile without changing resolution or cap', () => {
-+  const app = fixture('turing')
-+  app.hardware.gpu = 'NVIDIA GeForce GTX 1660 Ti'
-+  app.hardware.vramBytes = 6 * 2 ** 30
-+  for (const p of app.graphicsPresets()) {
-+    assert.equal(p.settings.upscaler, 'fsr')
-+    assert.equal(p.settings.frame_generation, 'off')
-+    assert.equal(p.settings.frame_generator, 'fsr')
-+    assert.equal(p.launch.useMfgUnlocker, false)
-+  }
-+  app.applyGraphicsPreset('max-fps')
-+  assert.equal(app.values.texture_detail, '2 levels down')
-+  assert.equal(app.values.draw_scale, '40%')
-+  assert.equal(app.values.crowd_density, '25%')
-+  assert.equal(app.values.traffic_density, '25%')
-+  assert.equal(app.values.frame_rate, '40')
-+  assert.equal(app.values.upscaler_mode, 'performance')
-+  assert.equal(app.config.launch.resolution, 'default')
-+  app.hardware.gpu = 'NVIDIA GeForce RTX 4070 Laptop GPU'
-+  assert.equal(app.graphicsPresets()[0].settings.upscaler, 'dlss')
-+})
---- a/crates/larp-overlay/src/perf/graph.rs
-+++ b/crates/larp-overlay/src/perf/graph.rs
-@@ -28,9 +28,16 @@
-         return (samples, 30.0);
-     }
-     // Pooling maxima biases the median upwards, so use the raw frames first.
--    let mut sorted = samples.clone();
--    sorted.sort_unstable_by(f32::total_cmp);
--    let median = sorted[n / 2] / 2.0 + sorted[(n - 1) / 2] / 2.0;
-+    // Keep samples chronological. Only the middle ranks are needed.
-+    let mut scratch = samples.clone();
-+    let (left_half, middle, _) = scratch.select_nth_unstable_by(n / 2, f32::total_cmp);
-+    let upper = *middle;
-+    let lower = if n % 2 == 0 {
-+        left_half.iter().copied().max_by(f32::total_cmp).unwrap_or(upper)
-+    } else {
-+        upper
-+    };
-+    let median = upper / 2.0 + lower / 2.0;
-     let threshold = 30.0_f32.max(1.5 * median);
-     let buckets = ((width / BUCKET_PX).round() as usize).clamp(24, 64);
-     if n > buckets {
 --- a/launcher/src/main.ts
 +++ b/launcher/src/main.ts
 @@ -1,3 +1,4 @@
@@ -132,3 +126,152 @@
            <button type="button" class="rail-link fluxer" data-action="open-link" data-link="fluxer" aria-label="${tx('Join Fluxer')}" title="${tx('Join the VODKA server on Fluxer')}">
              <span class="rail-link-icon">${icons.fluxer}</span>
              <span class="rail-link-text"><strong>${tx('Join Fluxer')}</strong><small>${tx('VODKA community')}</small></span>
+--- a/launcher/src/types.ts
++++ b/launcher/src/types.ts
+@@ -190,6 +190,7 @@
+   vramBytes: number | null
+   driverVersion?: string
+   additionalAdapters?: { gpu: string, vramBytes: number, driverVersion?: string }[]
++  cpu?: string
+   logicalCores: number
+   os: string
+ }
+--- a/launcher/src-tauri/src/main.rs
++++ b/launcher/src-tauri/src/main.rs
+@@ -176,9 +176,41 @@
+     })
+ }
+ 
+-#[tauri::command]
+-async fn hardware_info() -> Reply<hardware::Hardware> {
+-    async_runtime::spawn_blocking(hardware::detect).await.map_err(|e|e.to_string())
++// Keep CPU identification local to the launcher, outside diagnostic reports.
++#[derive(serde::Serialize)]
++struct LauncherHardware {
++    #[serde(flatten)]
++    adapter: hardware::Hardware,
++    cpu: String,
++}
++
++fn processor_label() -> String {
++    #[cfg(target_arch = "x86_64")]
++    {
++        use std::arch::x86_64::__cpuid;
++        // SAFETY: x86-64 supports CPUID. Query only advertised brand leaves.
++        unsafe {
++            if __cpuid(0x80000000).eax >= 0x80000004 {
++                let mut bytes = Vec::with_capacity(48);
++                for leaf in 0x80000002..=0x80000004 {
++                    let r = __cpuid(leaf);
++                    for v in [r.eax, r.ebx, r.ecx, r.edx] {
++                        bytes.extend_from_slice(&v.to_le_bytes());
++                    }
++                }
++                return String::from_utf8_lossy(&bytes).trim_matches(char::from(0)).trim().to_owned();
++            }
++        }
++    }
++    String::new()
++}
++
++#[tauri::command]
++async fn hardware_info() -> Reply<LauncherHardware> {
++    async_runtime::spawn_blocking(|| LauncherHardware {
++        adapter: hardware::detect(),
++        cpu: processor_label(),
++    }).await.map_err(|e|e.to_string())
+ }
+ 
+ #[tauri::command]
+--- a/launcher/tests/graphics-presets.test.mjs
++++ b/launcher/tests/graphics-presets.test.mjs
+@@ -286,6 +286,10 @@
+   assert.match(app.renderConsoleProfileControl(), /quick-hint reason">Needs 12 GB VRAM/)
+   assert.equal(app.config.activeProfile, 'Mine')
+   app.applyGraphicsPreset('performance')
++  assert.equal(app.values.texture_detail, '1 level down')
++  assert.equal(app.values.draw_scale, '60%')
++  assert.equal(app.values.crowd_density, '40%')
++  assert.equal(app.values.traffic_density, '40%')
+   app.config.launch.resolution = '1280x720'
+   Object.assign(app.values, { frame_rate: '60', hdr: 'off', motion_blur: 'off', depth_of_field: 'on', frame_generation: 'off' })
+   assert.equal(app.graphicsPresets().find(app.matchesPreset).id, 'performance')
+@@ -395,3 +399,56 @@
+   s.runtimeAuto = { manages: () => false, queuedIds: [] }
+   assert.match(s.renderDlssRuntimeCallouts(), /data-runtime="dlss"/)
+ })
++
++test('GTX 1660 Ti uses FSR and a lighter max-fps profile without changing resolution or cap', () => {
++  const app = fixture('turing')
++  app.hardware.gpu = 'NVIDIA GeForce GTX 1660 Ti'
++  app.hardware.vramBytes = 6 * 2 ** 30
++  for (const p of app.graphicsPresets()) {
++    assert.equal(p.settings.upscaler, 'fsr')
++    assert.equal(p.settings.frame_generation, 'off')
++    assert.equal(p.settings.frame_generator, 'fsr')
++    assert.equal(p.launch.useMfgUnlocker, false)
++  }
++  app.applyGraphicsPreset('max-fps')
++  assert.equal(app.values.texture_detail, '2 levels down')
++  assert.equal(app.values.draw_scale, '40%')
++  assert.equal(app.values.crowd_density, '25%')
++  assert.equal(app.values.traffic_density, '25%')
++  assert.equal(app.values.frame_rate, '40')
++  assert.equal(app.values.upscaler_mode, 'performance')
++  assert.equal(app.config.launch.resolution, 'default')
++  app.hardware.gpu = 'NVIDIA GeForce RTX 4070 Laptop GPU'
++  assert.equal(app.graphicsPresets()[0].settings.upscaler, 'dlss')
++})
++
++test('GPU families, memory boundaries and CPU budgets', () => {
++  const a=fixture('turing')
++  for (const [gpu,gb,id,up] of [
++    ['GTX 1050 Ti',4,'max-fps','fsr'],['GeForce GTX1060',6,'max-fps','fsr'],
++    ['GTX 1080 Ti',11,'performance','fsr'],['GTX 1650',4,'max-fps','fsr'],
++    ['RTX 2060',6,'max-fps','dlss'],['RTX 3060',12,'performance','dlss'],
++    ['RTX 4070 Laptop GPU',8,'performance','dlss'],['RTX 4090',24,'balanced','dlss'],
++    ['RTX 5070',12,'balanced','dlss'],['RTX 5090',32,'balanced','dlss']
++  ]) {
++    const bytes=gb*2**30
++    Object.assign(a.hardware,{gpu,vramBytes:bytes,logicalCores:16})
++    assert.equal(a.suggested(gpu,bytes),id)
++    const p=a.graphicsPresets().find(p=>p.id===id)
++    assert.equal(p.settings.upscaler,up)
++    if(up==='fsr')assert.equal(p.settings.frame_generation,'off')
++    if(gb===4)assert.equal(p.settings.draw_scale,'30%')
++  }
++  assert.equal(a.suggested('',0),'')
++  for(const [cpu,logicalCores,density] of [
++    ['Intel(R) Core(TM) i5-6500',4,'25%'],['Intel Core i7-7700',8,'25%'],
++    ['Intel Core i3-12100',8,'40%'],['Intel Core Ultra 5 125U',14,'40%'],
++    ['Intel Core i9-14900K',32,'75%'],['Intel Core Ultra 9 285K',24,'75%']
++  ]) {
++    Object.assign(a.hardware,{cpu,logicalCores})
++    const presets=a.graphicsPresets()
++    assert.equal(presets[2].settings.crowd_density,density)
++    assert.equal(presets[2].settings.traffic_density,density)
++    assert.equal(presets[3].settings.traffic_density,'100%')
++  }
++})
+--- a/crates/larp-overlay/src/perf/graph.rs
++++ b/crates/larp-overlay/src/perf/graph.rs
+@@ -28,9 +28,16 @@
+         return (samples, 30.0);
+     }
+     // Pooling maxima biases the median upwards, so use the raw frames first.
+-    let mut sorted = samples.clone();
+-    sorted.sort_unstable_by(f32::total_cmp);
+-    let median = sorted[n / 2] / 2.0 + sorted[(n - 1) / 2] / 2.0;
++    // Keep samples chronological. Only the middle ranks are needed.
++    let mut scratch = samples.clone();
++    let (left_half, middle, _) = scratch.select_nth_unstable_by(n / 2, f32::total_cmp);
++    let upper = *middle;
++    let lower = if n % 2 == 0 {
++        left_half.iter().copied().max_by(f32::total_cmp).unwrap_or(upper)
++    } else {
++        upper
++    };
++    let median = upper / 2.0 + lower / 2.0;
+     let threshold = 30.0_f32.max(1.5 * median);
+     let buckets = ((width / BUCKET_PX).round() as usize).clamp(24, 64);
+     if n > buckets {
