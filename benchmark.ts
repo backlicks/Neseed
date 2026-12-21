@@ -30,17 +30,17 @@ export function ingestTest(text:string,now=Date.now()){
 }
 export function benchmark(signature:string,now=Date.now()){
   if(run && now-start>150000)stopTest('Тест прерван. Не получено достаточно отчётов кадров.')
-  if(!last)try{
+  if(!run&&!last)try{
     const v=JSON.parse(localStorage.getItem(key)||'null')
     if(v && typeof v.signature==='string' && [v.frames,v.us,v.min,v.windows,v.date].every(n=>Number.isFinite(n)&&n>0)
-      && v.us>=60000000 && v.windows>=5)last=v
+      && Number.isSafeInteger(v.frames) && Number.isSafeInteger(v.windows) && v.us>=60000000 && v.us<=150000000 && v.windows>=5 && v.frames*1e6/v.us<=2000 && v.min<=2000)last=v
   }catch{}
   const result=!run&&last?.signature===signature ? last : undefined
   return {running:!!run,wait:Math.max(0,Math.ceil((start+10000-now)/1000)),seconds:(run?.us||0)/1e6,
     result,note,other:!!last&&!run&&!result}
 }
 export function clearTest(){
-  last=undefined;note='';localStorage.removeItem(key)
+  run=undefined;last=undefined;start=0;synced=false;note='';localStorage.removeItem(key)
 }
 export function chooseTune(fps:number,worst:number,goal:number,cap:number){
   if(cap>0 && cap<goal)return 'limited'

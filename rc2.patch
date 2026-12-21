@@ -1,0 +1,137 @@
+--- a/launcher/src/backend-text.ts
++++ b/launcher/src/backend-text.ts
+@@ -1,4 +1,4 @@
+-import { getLanguage, t } from './i18n'
++import { getLanguage, hasMessage, t } from './i18n'
+ 
+ // The native launcher sends these formatted status strings over IPC. Localize
+ // known messages for display only; the diagnostic log still receives the original.
+@@ -61,7 +61,7 @@
+   if (/^containers\s+scanning for shaders$/i.test(source)) {
+     return t('Scanning game shader archives (~1–2 min on first pass)…')
+   }
+-  if (getLanguage() === 'en') return source
++  if (getLanguage() === 'en') return source.startsWith('VODKA requires Direct3D 12 enhanced barriers,') ? t(source) : source
+   const conflict = /^The selected core differs from this installation\. Select (.+)\.$/.exec(source)
+   if (conflict) return t('The selected core differs from this installation. Select {0}.', conflict[1])
+   const script = /^Missing or linked launcher script: (.+)$/.exec(source)
+@@ -92,7 +92,8 @@
+     const reason = download[3] ? t('HTTP error {0}.', download[3]) : t(download[2])
+     return t('Could not download {0}. {1}', download[1], reason)
+   }
+-  let text = t(source)
++  if (hasMessage(source)) return t(source)
++  let text = source
+   for (const [pattern, template] of formattedMessages) {
+     text = text.replace(pattern, (_full, ...args: unknown[]) => {
+       const values = args.slice(0, -2).map(String)
+--- a/launcher/src/i18n.ts
++++ b/launcher/src/i18n.ts
+@@ -82,13 +82,15 @@
+   return language === 'ar' ? '، ' : /^(zh|ja)/.test(language) ? '、' : ', '
+ }
+ 
++export function hasMessage(source:string):boolean { return Object.hasOwn(messages,source) }
++
+ export function t(source: string, ...args: (string | number)[]): string {
+-  return translateNeseed(source, ...args).replaceAll('VODKA', 'Neseed')
++  return translateNeseed(source, ...args)
+ }
+ function translateNeseed(source: string, ...args: (string | number)[]): string {
+   if (source === "VODKA") return "Neseed"
+   if (source === "Dark volcanic charcoal & orange") return "Neseed • Black / Blue"
+-  const text = Object.hasOwn(messages, source) ? messages[source] : source
++  const text = (Object.hasOwn(messages, source) ? messages[source] : source).replaceAll('VODKA', 'Neseed')
+   if (!args.length) return text
+   // Keep the two operands together in an RTL sentence. The inner isolates
+   // still protect each operand (including Arabic digits and localized units).
+--- a/launcher/src-tauri/src/updater/history.rs
++++ b/launcher/src-tauri/src/updater/history.rs
+@@ -97,7 +97,8 @@
+     let latest_version = tag[1..].to_owned();
+     Ok(UpdateInfo {
+         current_version: CURRENT_VERSION.to_owned(),
+-        update_available: is_newer(CURRENT_VERSION, &latest_version),
++        // Do not offer the earlier stable 1.0.2 as an upgrade to this maintenance RC.
++        update_available: is_newer(CURRENT_VERSION.strip_suffix("-rc.2").filter(|base| *base == "1.0.2").unwrap_or(CURRENT_VERSION), &latest_version),
+         latest_version,
+         release_name: release
+             .name
+--- a/launcher/tests/bindings.test.mjs
++++ b/launcher/tests/bindings.test.mjs
+@@ -19,7 +19,7 @@
+     config: { paths }, bindingsRevision: 0, bindingsQueue: Promise.resolve(), bindingsSaveTimer: undefined,
+     bindingsState: undefined, bindingsSource: undefined, bindingsLoading: false, bindingsError: undefined, capturingBind: null,
+     tab: 'Settings', settingsTab: 'keybinds', savingCount: 0, structuredClone, t: String,
+-    process: { active: true }, stopping: false, telemetry: {}, setNotice() {}, updateChrome() {}, refreshSettings() {},
++    process: { active: true }, stopping: false, endSamples() {}, stopTest() {}, telemetry: {}, setNotice() {}, updateChrome() {}, refreshSettings() {},
+     el: id => id === 'kb-toolbar-path' ? toolbar : null,
+     window: { clearTimeout() {} }, updateSyncPill() {}, flashSaved() {}, drawSettingsTabContent() {}, syncSettingsCounts() {},
+     saveConfig() { saved.push(paths.bindings) }, reportSaveFailure(error) { state.failure = error },
+--- a/launcher/tests/runtime-auto.test.mjs
++++ b/launcher/tests/runtime-auto.test.mjs
+@@ -29,7 +29,7 @@
+     packages: ['agility', 'sdl', 'dlss', 'dlss-rr', 'dlss-latewarp', 'dlss-int8', 'dlss-nr', 'dlss-nr-compat',
+       'fsr', 'xess', 'streamline', 'mfg'].map(id => ({ id, title: id, status: missing.includes(id) ? 'Missing' : 'Verified' })),
+     values: { frame_generation: '2x' }, pendingSettingWrites: {}, configQueue: Promise.resolve(), savingCount: 0,
+-    structuredClone, updateSyncPill() {}, pathsReady: () => true, flushPendingWrites: async () => {}, telemetry: {},
++    structuredClone, updateSyncPill() {}, pathsReady: () => true, protectProgress: async()=>{}, flushPendingWrites: async () => {}, telemetry: {},
+     updateChrome() { s.progress.push(s.runtimeProgress?.id) },
+     drawRuntimeProgress() {}, updateQuickGraphics() {}, updateFactsBar() {},
+     t: (key, value) => key.replace('{0}', value),
+--- a/launcher/tests/platform-ui.test.mjs
++++ b/launcher/tests/platform-ui.test.mjs
+@@ -32,7 +32,7 @@
+   const s = {
+     calls, config, boot: { config, platform, appVersion: '1' }, t, structuredClone, icons: {},
+     values: { frame_generation: '2x' }, pendingSettingWrites: {}, savingCount: 0, configQueue: Promise.resolve(),
+-    updateSyncPill() {}, flashSaved() {}, updateChrome() {}, redraw() {}, flushPendingWrites() {},
++    updateSyncPill() {}, flashSaved() {}, updateChrome() {}, redraw() {}, protectProgress: async()=>{}, flushPendingWrites() {},
+     reportSaveFailure(error) { calls.push(['failure', error]) },
+     bindingDefaults: {}, definitions: new Map(), search: '', settingsTab: 'launcher', launchAfter: false, focusAfterStart: false,
+     playWhenDone: () => false, updateTopbarLiveChip() {}, updateShaderDrawer() {}, renderPane() {},
+--- a/launcher/tests/cache-path.test.mjs
++++ b/launcher/tests/cache-path.test.mjs
+@@ -36,7 +36,7 @@
+     drawSettingsTabContent() { button.isConnected = false },
+     updateChrome() {}, setNotice(message) { state.notice = message },
+     started: [], starting: false, runtimeBusy: false, modsBusy: false, telemetry: {},
+-    setPlayWhenDone() {}, resetLiveMetrics() {}, isBusyProcess: () => state.starting, flushPendingWrites: () => state.configQueue,
++    setPlayWhenDone() {}, resetLiveMetrics() {}, isBusyProcess: () => state.starting, protectProgress: async()=>{}, flushPendingWrites: () => state.configQueue,
+     cacheWrite: undefined, structuredClone, configQueue: Promise.resolve(), savingCount: 0,
+     updateSyncPill() {}, flashSaved() {}, reportSaveFailure(error) { state.notice = error },
+     open: () => state.pick,
+--- a/launcher/tests/localization.test.mjs
++++ b/launcher/tests/localization.test.mjs
+@@ -1187,7 +1187,7 @@
+ test('Updater: a failed download is not shown as a download in progress', async () => {
+   // main.rs formats the context chain as "outer: cause" in its IPC reply.
+   const contexts = [...read('../src-tauri/src/updater.rs').matchAll(/\.context\("(Downloading [^"]+)"\)/g)].map(match => match[1])
+-  assert.ok(contexts.includes('Downloading SHA256SUMS.txt') && contexts.includes('Downloading vodka-win64.zip'))
++  assert.ok(contexts.includes('Downloading SHA256SUMS.txt') && contexts.includes('Downloading Neseed-win64.zip'))
+   const cause = 'error sending request for url (https://example.invalid/file)'
+   for (const code of languages) {
+     await setLanguage(code, null)
+@@ -1291,7 +1291,7 @@
+       'The VODKA executable needs a parent directory',
+     ]) {
+       if (code !== 'en') assert.notEqual(t(message), message, code)
+-      assert.match(t(message), /VODKA/)
++      assert.match(t(message), /Neseed/)
+     }
+     const error = state.profileError('profile-field:' + JSON.stringify([
+       'invalid', 'settings.crowd_density', '"55%"', '"50%", "65%"',
+@@ -1304,3 +1304,13 @@
+   }
+   await setLanguage('en', null)
+ })
++
++test('Neseed branding never rewrites directory names inside formatting arguments', async()=>{
++  const path='D:/VODKA/Game/VODKA'
++  for(const lang of ['ru','en','ar']){
++    await setLanguage(lang,null)
++    assert.ok(t(' Your previous VODKA saves were kept in {0}.',path).includes(path))
++    assert.ok(backendText('Imported 3 save files. Your previous VODKA saves were kept in '+path+'.').includes(path))
++  }
++  await setLanguage('en',null)
++})

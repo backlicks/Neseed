@@ -43,3 +43,7 @@ $corePatch = Join-Path $PSScriptRoot 'core101.patch'
 [IO.File]::WriteAllText($corePatch, [IO.File]::ReadAllText($corePatch).Replace("`r`n","`n"))
 git -C $src apply --no-index --ignore-space-change --whitespace=nowarn $corePatch
 if ($LASTEXITCODE -ne 0) { throw 'Core migration patch failed' }
+$rcPatch = Join-Path $PSScriptRoot 'rc2.patch'
+[IO.File]::WriteAllText($rcPatch, [IO.File]::ReadAllText($rcPatch).Replace("`r`n","`n"))
+git -C $src apply --no-index --ignore-space-change --whitespace=nowarn $rcPatch
+if ($LASTEXITCODE -ne 0) { throw 'RC fixes failed' }

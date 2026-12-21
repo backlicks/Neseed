@@ -9,7 +9,7 @@ import { benchmark,chooseTune,stopTest,takeTest } from './benchmark'
 function signature(){
   const keys=['frame_rate','frame_generation','frame_generator','upscaler','upscaler_mode','texture_detail','draw_scale','traffic_density','crowd_density','ray_reconstruction','neural_rendering','motion_blur','depth_of_field']
   const l=state.config.launch
-  return JSON.stringify([state.hardware?.gpu,state.hardware?.cpu,state.config.activeProfile,l.console,l.resolution,l.vsync,...keys.map(k=>settingValue(k))])
+  return JSON.stringify([state.hardware?.gpu,state.hardware?.cpu,state.config.activeProfile,state.config.paths?.dataDir,l.smartFps,l.console,l.resolution,l.vsync,...keys.map(k=>settingValue(k))])
 }
 const labels:Record<string,string>={frame_rate:'Лимит FPS',upscaler:'Масштабирование',upscaler_mode:'Режим',frame_generation:'Генерация кадров',draw_scale:'Дальность',crowd_density:'Пешеходы',traffic_density:'Транспорт',texture_detail:'Текстуры',motion_blur:'Размытие',depth_of_field:'Глубина резкости',lod_scale:'Детализация',ray_reconstruction:'Реконструкция лучей',neural_rendering:'Нейрорендеринг',frame_warp:'Frame Warp',dlssPreset:'Модель DLSS',dlssInt8:'DLSS INT8',console:'Консоль'}
 const words:Record<string,string>={off:'Выкл.',performance:'Производительность',balanced:'Баланс',default:'Авто','1 level down':'−1 уровень','2 levels down':'−2 уровня','series-s':'Series S'}

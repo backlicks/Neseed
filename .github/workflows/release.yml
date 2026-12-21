@@ -43,6 +43,13 @@ jobs:
         run: |
           set -eu
           version=$(tr -d '[:space:]' < release.version)
-          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          flags=()
+          title="Neseed $version"
+          if [[ "$version" == 1.0.2-rc.2 ]]; then
+            title="Neseed 1.0.2 RC-2"
+            flags=(--prerelease --latest=false)
+          else
+            [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          fi
           (cd release && sha256sum -c SHA256SUMS.txt)
-          gh release create "v$version" release/* --target "$GITHUB_SHA" --title "Neseed $version" --notes-file CHANGELOG.md
+          gh release create "v$version" release/* --target "$GITHUB_SHA" --title "$title" "${flags[@]}" --notes-file CHANGELOG.md

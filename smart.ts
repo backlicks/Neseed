@@ -37,7 +37,9 @@ export function endSamples(failed=false){
   current=[]
   if(row)try{localStorage.setItem(key,JSON.stringify([row,...sessions()].slice(0,10)))}catch{}
 }
-export function clearSessions(){localStorage.removeItem(key)}
+export function clearSessions(){
+  for(const name of [key,'ns.minutes','ns.crash'])localStorage.removeItem(name)
+}
 export function advice(row:Summary|undefined, target:number, memory:string, limit:number){
   const tips:string[]=[]
   if(memory==='over')tips.push('Расчёт выше бюджета видеопамяти. Снизь качество текстур на одну ступень и повтори поездку.')
@@ -64,7 +66,7 @@ export function observeLog(text:string){
   if(active)issue=classify(text)||issue
 }
 export function elapsed(){
-  try{return Math.max(0,Number(localStorage.getItem('ns.minutes'))||0)}catch{return 0}
+  try{const minutes=Number(localStorage.getItem('ns.minutes'));return Number.isFinite(minutes)?Math.max(0,minutes):0}catch{return 0}
 }
 export function crashHint(){
   try{return localStorage.getItem('ns.crash')||''}catch{return ''}

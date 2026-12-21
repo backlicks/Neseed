@@ -62,7 +62,8 @@ export function openFeatures(){
   if(!alerts.includes(alert))alert='auto'
   const tabs=Array.from(box.querySelectorAll<HTMLButtonElement>('nav button'))
   const profile=state.config.activeProfile
-  const valid=()=>ready() && profile===state.config.activeProfile
+  const originalDir=state.config.paths.dataDir
+  const valid=()=>ready() && profile===state.config.activeProfile && originalDir===state.config.paths.dataDir
   function buttons(){
     get('save').hidden=page===0
     get('save').disabled=!valid() || (page===1 && !state.hardware?.gpu)

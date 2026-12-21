@@ -120,3 +120,18 @@ test('Stats compares sessions on matching GPUs only',()=>{
   assert.equal(comparison([row,{...row,gpu:'RTX'}]),'')
   assert.match(comparison([row,{...row,median:41}]),/\+9.0/)
 })
+test('clearing history cancels in-progress benchmark and removes elapsed and crash data',()=>{
+  data.set('ns.minutes','120');data.set('ns.crash','error')
+  takeTest('A',1)
+  clearSessions();clearTest()
+  assert.equal(benchmark('A',100).running,false)
+  assert.equal(elapsed(),0)
+  assert.equal(crashHint(),'')
+})
+test('unusable stored metrics cannot feed AutoTune',()=>{
+  data.set('ns.minutes','Infinity')
+  assert.equal(elapsed(),0)
+  data.set('neseed.benchmark.1',JSON.stringify({signature:'A',frames:1e19,windows:5,min:30,us:60000000,date:1}))
+  assert.equal(benchmark('A',50).result,undefined)
+  clearTest()
+})

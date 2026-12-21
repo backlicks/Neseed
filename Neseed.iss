@@ -1,9 +1,10 @@
 #ifndef AppVersion
-#define AppVersion "1.0.2"
+#define AppVersion "1.0.2-rc.2"
 #endif
 [Setup]
 AppId=Neseed.Desktop
 AppName=Neseed
+AppVerName=Neseed 1.0.2 RC-2
 AppVersion={#AppVersion}
 AppPublisher=Neseed
 AppPublisherURL=https://github.com/backlicks/Neseed
