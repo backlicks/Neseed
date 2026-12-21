@@ -1,5 +1,5 @@
 #ifndef AppVersion
-#define AppVersion "1.0.0"
+#define AppVersion "1.0.1"
 #endif
 [Setup]
 AppId=Neseed.Desktop
@@ -29,8 +29,9 @@ Name: "en"; MessagesFile: "compiler:Default.isl"
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"
 [Files]
+Source: "work\package\vodka.exe"; DestDir: "{app}"; DestName: "Neseed-Core.exe"; Flags: ignoreversion
 Source: "work\package\vodka-launcher.exe"; DestDir: "{app}"; DestName: "Neseed.exe"; Flags: ignoreversion
-Source: "work\package\*"; Excludes: "vodka-launcher.exe,linux\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "work\package\*"; Excludes: "vodka-launcher.exe,vodka.exe,linux\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 [Icons]
 Name: "{group}\Neseed"; Filename: "{app}\Neseed.exe"; WorkingDir: "{app}"
 Name: "{userdesktop}\Neseed"; Filename: "{app}\Neseed.exe"; WorkingDir: "{app}"; Tasks: desktopicon

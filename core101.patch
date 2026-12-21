@@ -1,0 +1,136 @@
+--- a/launcher/src-tauri/src/main.rs
++++ b/launcher/src-tauri/src/main.rs
+@@ -230,7 +230,7 @@
+     async_runtime::spawn_blocking(|| -> Reply<bool> {
+         use sha2::{Digest, Sha256};
+         let expected = option_env!("NESEED_CORE_HASH").ok_or("Missing build checksum")?;
+-        let path = std::env::current_exe().map_err(|e|e.to_string())?.with_file_name("vodka.exe");
++        let path = std::env::current_exe().map_err(|e|e.to_string())?.with_file_name("Neseed-Core.exe");
+         let mut file = std::fs::File::open(path).map_err(|e|e.to_string())?;
+         let mut digest = Sha256::new();
+         std::io::copy(&mut file, &mut digest).map_err(|e|e.to_string())?;
+@@ -991,10 +991,33 @@
+     Ok(true)
+ }
+ 
++// Updaters through 1.0.0 only extract this particular archive entry.
++// Never migrate a user-selected external executable or an unmatched build.
++#[cfg(windows)]
++fn migrate_neseed_package() -> Result<()> {
++    use sha2::{Digest, Sha256};
++    let Some(expected) = option_env!("NESEED_CORE_HASH") else { return Ok(()) };
++    let legacy = std::env::current_exe()?.with_file_name("vodka.exe");
++    let core = legacy.with_file_name("Neseed-Core.exe");
++    if !legacy.is_file() || legacy.is_symlink() || core.is_symlink() { return Ok(()); }
++    if core.exists() {
++        let Some(stamp) = updater::installed_build_id(&core) else { return Ok(()) };
++        if stamp == env!("VODKA_BUILD_ID") { return Ok(()); }
++    }
++    let mut digest = Sha256::new();
++    std::io::copy(&mut std::fs::File::open(&legacy)?, &mut digest)?;
++    if format!("{:x}", digest.finalize()).eq_ignore_ascii_case(expected) {
++        std::fs::rename(legacy, core).context("Close the game before updating Neseed-Core.exe")?;
++    }
++    Ok(())
++}
++
+ fn setup_launcher(app: &AppHandle) -> Result<()> {
+     let base = platform::base_dir(&shortcut::launcher_path(app)?, || Ok(app.path().app_config_dir()?))?;
+     app.manage(Launcher::new(base));
+     instance::enter(app)?;
++    #[cfg(windows)]
++    migrate_neseed_package()?;
+     if platform::UPDATES { updater::cleanup_old_launcher(); }
+     let play = std::env::args_os().nth(1).is_some_and(|arg| arg == quick_play::ARG);
+     quick_play::start(app, play)
+--- a/launcher/src-tauri/src/config.rs
++++ b/launcher/src-tauri/src/config.rs
+@@ -523,7 +523,8 @@
+                 "Check the VODKA core in Settings → Launcher → Folders."
+             );
+             ensure!(
+-                !name.eq_ignore_ascii_case("vodka-launcher.exe")
++                !name.eq_ignore_ascii_case("Neseed.exe")
++                    && !name.eq_ignore_ascii_case("vodka-launcher.exe")
+                     && !name.eq_ignore_ascii_case("larp-launcher.exe"),
+                 LAUNCHER
+             );
+@@ -602,6 +603,19 @@
+         validate_path("larpExe", path).is_ok()
+             && (build == "dev" || crate::updater::installed_build_id(path).as_deref() == Some(build))
+     };
++    if let Some(dir) = beside {
++        let bundled = dir.join("Neseed-Core.exe");
++        let old = &paths.larp_exe;
++        let local = old.parent().is_some_and(|p| p == dir ||
++            p.canonicalize().is_ok_and(|v| dir.canonicalize().ok() == Some(v)));
++        if (old.as_os_str().is_empty() || !old.is_file() ||
++            (local && old.file_name().is_some_and(|v| v.eq_ignore_ascii_case("vodka.exe") || v.eq_ignore_ascii_case("larp.exe"))))
++            && replacement(&bundled)
++        {
++            paths.larp_exe = bundled;
++            return true;
++        }
++    }
+     let is_legacy_name = paths
+         .larp_exe
+         .file_name()
+--- a/launcher/src-tauri/src/platform/windows/paths.rs
++++ b/launcher/src-tauri/src/platform/windows/paths.rs
+@@ -43,6 +43,7 @@
+         .filter(|dir| !dir.as_os_str().is_empty())
+         .flat_map(|dir| {
+             [
++                dir.join("Neseed-Core.exe"),
+                 dir.join("vodka.exe"),
+                 dir.join("bin").join("vodka.exe"),
+                 dir.join("larp.exe"),
+--- a/launcher/src-tauri/src/pcsetup.rs
++++ b/launcher/src-tauri/src/pcsetup.rs
+@@ -138,7 +138,7 @@
+         return None;
+     }
+     let launcher = std::env::current_exe().ok()?;
+-    compare_cores(selected, &launcher.with_file_name("vodka.exe"), env!("VODKA_BUILD_ID"))
++    compare_cores(selected, &launcher.with_file_name("Neseed-Core.exe"), env!("VODKA_BUILD_ID"))
+ }
+ 
+ fn compare_cores(selected: &Path, sibling: &Path, launcher_build: &'static str) -> Option<CoreMismatch> {
+--- a/launcher/src-tauri/src/updater.rs
++++ b/launcher/src-tauri/src/updater.rs
+@@ -802,9 +802,9 @@
+             } else {
+                 ensure!(
+                     self.selected.file_name().is_some_and(|name| {
+-                        name.eq_ignore_ascii_case("vodka.exe") || name.eq_ignore_ascii_case("larp.exe")
++                        name.eq_ignore_ascii_case("vodka.exe") || name.eq_ignore_ascii_case("Neseed-Core.exe") || name.eq_ignore_ascii_case("larp.exe")
+                     }),
+-                    "Select the VODKA executable (vodka.exe)"
++                    "Select Neseed-Core.exe"
+                 );
+                 crate::config::validate_path("larpExe", self.selected)?;
+                 self.selected
+--- a/launcher/src-tauri/src/updater/install.rs
++++ b/launcher/src-tauri/src/updater/install.rs
+@@ -417,7 +417,7 @@
+     };
+     ensure!(
+         core.file_name()
+-            .is_some_and(|n| n.eq_ignore_ascii_case("vodka.exe")),
++            .is_some_and(|n| n.eq_ignore_ascii_case("vodka.exe") || n.eq_ignore_ascii_case("Neseed-Core.exe")),
+         "Select the VODKA executable (vodka.exe)"
+     );
+     crate::config::validate_path("larpExe", &core)?;
+@@ -470,6 +470,12 @@
+         for (rel, bytes) in &package.entries {
+             journal.ensure_parent(root, rel)?;
+             let dest = root.join(rel);
++            // Keep a saved Neseed-Core path valid even for a rollback to 1.0.0.
++            if rel == Path::new("vodka.exe") && root.join("Neseed-Core.exe").is_file() {
++                let named = root.join("Neseed-Core.exe");
++                ensure!(!named.is_symlink() && crate::updater::installed_build_id(&named).is_some(), "Unrecognized Neseed-Core.exe");
++                staged.push((stage(&named, bytes)?, named, bytes));
++            }
+             staged.push((stage(&dest, bytes)?, dest, bytes));
+         }
+         let canonical = root.join("vodka-launcher.exe");

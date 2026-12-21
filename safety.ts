@@ -96,8 +96,8 @@ export function wireSafety(){
    checking=true;draw()
    try{
      const ok=await invoke<boolean>('check_neseed_core')
-     verdict=ok?'Комплектный vodka.exe совпадает со сборкой по SHA-256.':'Контрольная сумма vodka.exe отличается. Переустанови комплект Neseed.'
-   }catch{verdict='Проверка недоступна. Проверь наличие vodka.exe рядом с Neseed.exe.'}
+     verdict=ok?'Комплектный Neseed-Core.exe совпадает со сборкой по SHA-256.':'Контрольная сумма Neseed-Core.exe отличается. Переустанови комплект Neseed.'
+   }catch{verdict='Проверка недоступна. Проверь наличие Neseed-Core.exe рядом с Neseed.exe.'}
    finally{checking=false;draw()}
  }
 }

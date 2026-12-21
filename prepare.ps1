@@ -39,3 +39,7 @@ $nextPatch = Join-Path $PSScriptRoot 'next.patch'
 git -C $src apply --no-index --ignore-space-change --whitespace=nowarn $nextPatch
 if ($LASTEXITCODE -ne 0) { throw 'Smart Boost patch failed' }
 Copy-Item "$PSScriptRoot/share.ts","$PSScriptRoot/tools-next.ts" -Destination "$src/launcher/src/" -Force
+$corePatch = Join-Path $PSScriptRoot 'core101.patch'
+[IO.File]::WriteAllText($corePatch, [IO.File]::ReadAllText($corePatch).Replace("`r`n","`n"))
+git -C $src apply --no-index --ignore-space-change --whitespace=nowarn $corePatch
+if ($LASTEXITCODE -ne 0) { throw 'Core migration patch failed' }
