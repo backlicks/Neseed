@@ -47,3 +47,8 @@ $rcPatch = Join-Path $PSScriptRoot 'rc2.patch'
 [IO.File]::WriteAllText($rcPatch, [IO.File]::ReadAllText($rcPatch).Replace("`r`n","`n"))
 git -C $src apply --no-index --ignore-space-change --whitespace=nowarn $rcPatch
 if ($LASTEXITCODE -ne 0) { throw 'RC fixes failed' }
+$nvPatch = Join-Path $PSScriptRoot 'nv.patch'
+[IO.File]::WriteAllText($nvPatch, [IO.File]::ReadAllText($nvPatch).Replace("`r`n","`n"))
+git -C $src apply --no-index --ignore-space-change --whitespace=nowarn $nvPatch
+if ($LASTEXITCODE -ne 0) { throw 'Overlay optimization patch failed' }
+Copy-Item "$PSScriptRoot/nvidia.ts" -Destination "$src/launcher/src/" -Force

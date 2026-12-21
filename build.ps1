@@ -1,7 +1,7 @@
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $true
 $version = (Get-Content release.version -Raw).Trim()
-if ($version -cne '1.0.2-rc.2' -and $version -notmatch '^\d+\.\d+\.\d+$') { throw 'Invalid version' }
+if ($version -notmatch '^\d+\.\d+\.\d+$') { throw 'Invalid version' }
 $root = $PWD.Path
 $work = Join-Path $root 'work'
 New-Item -ItemType Directory -Force $work,release | Out-Null

@@ -1,0 +1,23 @@
+name: Publish original NVIDIA RC-3
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/publish-rc3.yml']
+permissions:
+  actions: read
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify and publish the exact preview artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$GH_REPO/actions/artifacts/17464125575/zip" > rc.zip
+          echo '49a2dfc6b3636810dfe656b85593c816aeb551d438d2d6c51d3fc4714049097c  rc.zip' | sha256sum -c -
+          unzip -q rc.zip
+          sha256sum -c SHA256SUMS.txt
+          gh release create v1.0.2-rc.3 Neseed-Setup.exe Neseed-win64.zip Neseed-source.zip SHA256SUMS.txt --target f0b97b7cd4ca20198442173501ab0ba482a11ec3 --prerelease --latest=false --title 'Neseed 1.0.2 RC-3 — NVIDIA Edition' --notes 'Исходная тестовая сборка GTX/RTX из GitHub Actions. Установка вручную. Эти изменения также включены в стабильную версию 1.0.3.'
