@@ -1,0 +1,68 @@
+--- a/crates/larp-gpu/src/overlay/perf.rs
++++ b/crates/larp-gpu/src/overlay/perf.rs
+@@ -427,6 +427,14 @@
+     use crate::overlay::{self, advisor};
+     use super::{COPIED, Ordering, PRESENTS, Size, TOGGLES, toggles};
+ 
++    // Visibility is fixed for this process. Do not query the OS or rebuild
++    // telemetry for hidden rows. Keep frame history for switching F9 modes.
++    fn show(key: &str) -> bool {
++        static HIDDEN: OnceLock<String> = OnceLock::new();
++        !HIDDEN.get_or_init(|| std::env::var("NESEED_PANEL_HIDDEN").unwrap_or_default())
++            .split(',').any(|entry| entry == key)
++    }
++
+     const GRAPH_OVER_MS: f64 = 12_000.0;
+     const GRAPH_MAX: usize = 3072;
+     /// How often the panel is made anew.
+@@ -697,10 +705,10 @@
+                 version: overlay::version().into(),
+                 fps: rate.map(|(fps, _)| fps as f32),
+                 frame_ms: rate.map(|(_, ms)| ms),
+-                frames_ms: self.times.iter().copied().collect(),
++                frames_ms: if show("graph") { self.times.iter().copied().collect() } else { Vec::new() },
+                 frame_generation: rate.and_then(|(fps, _)| self.generated(fg, fps)),
+                 render: crate::dlss::dispatch_sizes().map(|[rw, rh, ow, oh]| ([rw, rh], [ow, oh])),
+-                lows: super::frame_lows(self.minute.iter().copied()),
++                lows: if full && show("lows") { super::frame_lows(self.minute.iter().copied()) } else { None },
+                 limiter: diagnosis.filter(|d| full || d.is_memory()).and_then(|d| d.limiter()),
+                 full: full.then(|| Box::new(self.full())),
+             }
+@@ -708,14 +716,14 @@
+ 
+         fn full(&self) -> Full {
+             let copied = f32::from_bits(COPIED.load(Ordering::Relaxed));
+-            let groups = crate::host::host().and_then(|h| h.video_memory_groups());
++            let groups = if show("vram") { crate::host::host().and_then(|h| h.video_memory_groups()) } else { None };
+             Full {
+                 gpu_percent: super::gpu_busy(),
+                 copied_mb: copied.is_finite().then_some(copied),
+-                cpu: super::cpu_percent(),
+-                ram: crate::host::private_resident(),
+-                ram_total: physical_ram(),
+-                vram: groups.map(|[local, _]| super::vram(local)),
++                cpu: if show("cpu") { super::cpu_percent() } else { None },
++                ram: if show("ram") { crate::host::private_resident() } else { 0 },
++                ram_total: if show("ram") { physical_ram() } else { 0 },
++                vram: groups.filter(|_| show("vram")).map(|[local, _]| super::vram(local)),
+                 shared: groups.and_then(|[_, [budget, used, ..]]| (used >= 1 << 29).then_some((used, budget))),
+                 frame_warp: crate::framewarp::overlay_stats().map(frame_warp),
+                 pipelines: pipelines(crate::pipeline::host_counts()),
+@@ -828,7 +836,7 @@
+             s.minute.extend([5.0; 120]);
+             let view = s.view();
+             assert_eq!((view.fps, view.frame_ms), (Some(160.0), Some(6.25)));
+-            assert_eq!(view.lows, Some(Lows { one_percent_ms: 55.0, tenth_percent_ms: 100.0, longest_ms: 100.0 }));
++            assert!(view.lows.is_none());
+             assert!(view.full.is_none());
+ 
+             s.times.extend((1..=120).map(|n| n as f32));
+@@ -837,7 +845,7 @@
+             s.switch_session(Size::Full as u32);
+             let expanded = s.view();
+             assert!(expanded.full.is_some());
+-            assert_eq!(expanded.lows, view.lows);
++            assert_eq!(expanded.lows, Some(Lows { one_percent_ms: 55.0, tenth_percent_ms: 100.0, longest_ms: 100.0 }));
+             assert_eq!(expanded.frames_ms, compact.frames_ms);
+         }
+ 

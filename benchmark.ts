@@ -1,11 +1,16 @@
 // Consume complete, non-overlapping present windows. Never mix in the paired FPS line.
-type Result={signature:string,frames:number,us:number,windows:number,min:number,date:number}
+type Result={machine?:string,signature:string,frames:number,us:number,windows:number,min:number,date:number}
 const key='neseed.benchmark.1'
+const prevKey=key+'.previous'
 let run:Result|undefined, last:Result|undefined
 let start=0, synced=false, note=''
-export function takeTest(signature:string,now=Date.now()){
+export function takeTest(signature:string,now=Date.now(),machine=''){
+  const prior=benchmark(signature,now,machine)
+  if(machine&&last?.machine===machine&&!prior.running){
+    try{localStorage.setItem(prevKey,JSON.stringify({machine,fps:last.frames*1e6/last.us}))}catch{}
+  }
   start=now; synced=false; note=''; last=undefined; try{localStorage.removeItem(key)}catch{}
-  run={signature,frames:0,us:0,windows:0,min:Infinity,date:0}
+  run={machine,signature,frames:0,us:0,windows:0,min:Infinity,date:0}
 }
 export function stopTest(reason='Замер отменён.'){
   if(run){note=reason;run=undefined}
@@ -28,7 +33,7 @@ export function ingestTest(text:string,now=Date.now()){
     try{localStorage.setItem(key,JSON.stringify(last))}catch{note='Результат доступен до закрытия лаунчера.'}
   }
 }
-export function benchmark(signature:string,now=Date.now()){
+export function benchmark(signature:string,now=Date.now(),machine=''){
   if(run && now-start>150000)stopTest('Тест прерван. Не получено достаточно отчётов кадров.')
   if(!run&&!last)try{
     const v=JSON.parse(localStorage.getItem(key)||'null')
@@ -36,11 +41,16 @@ export function benchmark(signature:string,now=Date.now()){
       && Number.isSafeInteger(v.frames) && Number.isSafeInteger(v.windows) && v.us>=60000000 && v.us<=150000000 && v.windows>=5 && v.frames*1e6/v.us<=2000 && v.min<=2000)last=v
   }catch{}
   const result=!run&&last?.signature===signature ? last : undefined
-  return {running:!!run,wait:Math.max(0,Math.ceil((start+10000-now)/1000)),seconds:(run?.us||0)/1e6,
+  let previous:{fps:number}|undefined
+  if(machine&&result&&result.machine===machine)try{
+    const p=JSON.parse(localStorage.getItem(prevKey)||'null')
+    if(p?.machine===machine&&Number.isFinite(p.fps)&&p.fps>0&&p.fps<=2000)previous={fps:p.fps}
+  }catch{}
+  return {previous,running:!!run,wait:Math.max(0,Math.ceil((start+10000-now)/1000)),seconds:(run?.us||0)/1e6,
     result,note,other:!!last&&!run&&!result}
 }
 export function clearTest(){
-  run=undefined;last=undefined;start=0;synced=false;note='';localStorage.removeItem(key)
+  run=undefined;last=undefined;start=0;synced=false;note='';localStorage.removeItem(prevKey);localStorage.removeItem(key)
 }
 export function chooseTune(fps:number,worst:number,goal:number,cap:number){
   if(cap>0 && cap<goal)return 'limited'

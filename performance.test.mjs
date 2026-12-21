@@ -135,3 +135,31 @@ test('unusable stored metrics cannot feed AutoTune',()=>{
   assert.equal(benchmark('A',50).result,undefined)
   clearTest()
 })
+import {qualityPlan,shadowPlan,shadowKeys} from '../src/nvidia.ts'
+const nvCatalog=new Map([...shadowKeys.map(k=>[k,{choices:['low','medium','high','ultra']}]),['frame_rate',{choices:['30','60','120']}]])
+test('NVIDIA plan keeps all visual settings and does not lower an existing cap',()=>{
+  const base={lazyPipelines:true,prepareMode:'fast',gpuCrashDiagnostics:true,autoMinimize:false,asyncCompute:false,subrenderWorkers:8,smartFps:60,resolution:'4K',rt:'on'}
+  const edit=qualityPlan(base,'120','60',nvCatalog,false)
+  assert.deepEqual(edit.settings,{})
+  assert.deepEqual(edit.launch,{lazyPipelines:false,prepareMode:'full',gpuCrashDiagnostics:false,autoMinimize:true,asyncCompute:true,subrenderWorkers:0,smartFps:0})
+  assert.deepEqual(qualityPlan({...base,...edit.launch},'30','',nvCatalog,false),{launch:{},settings:{}})
+  assert.deepEqual(qualityPlan(base,'30','120',nvCatalog,false).settings,{frame_rate:'120'})
+  assert.deepEqual(qualityPlan(base,'30','120',nvCatalog,true).settings,{})
+})
+test('shadows only edit supported non-maximal choices without enabling RT',()=>{
+  assert.deepEqual(shadowPlan(nvCatalog,()=> 'medium').settings,{directional_shadow_quality:'ultra',local_shadow_quality:'ultra',shadow_soft_shadows:'ultra'})
+  assert.deepEqual(shadowPlan(nvCatalog,()=> 'ultra').settings,{})
+  assert.deepEqual(shadowPlan(new Map(),()=> 'medium').settings,{})
+})
+test('paired benchmark retains a real baseline across settings, excludes different hardware',()=>{
+  clearTest()
+  for(const [sig,frames] of [['one',150],['two',200],['three',100]]){
+    const machine=sig==='three'?'GTX':'RTX'
+    takeTest(sig,0,machine)
+    for(let i=0;i<=12;i++)ingestTest(report(frames),10000+i*5000)
+    const b=benchmark(sig,71000,machine)
+    assert.equal(b.result.frames,frames*12)
+    assert.equal(b.previous?.fps,sig==='two'?30:undefined)
+  }
+  clearTest()
+})

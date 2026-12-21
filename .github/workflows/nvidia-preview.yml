@@ -1,0 +1,24 @@
+name: NVIDIA preview
+on:
+  push:
+    branches: [preview/nvidia-quality]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-2025
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: ./build.ps1
+        shell: pwsh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Neseed-NVIDIA-RC3
+          path: release/*
+          if-no-files-found: error

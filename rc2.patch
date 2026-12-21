@@ -53,7 +53,7 @@
          current_version: CURRENT_VERSION.to_owned(),
 -        update_available: is_newer(CURRENT_VERSION, &latest_version),
 +        // Do not offer the earlier stable 1.0.2 as an upgrade to this maintenance RC.
-+        update_available: is_newer(CURRENT_VERSION.strip_suffix("-rc.2").filter(|base| *base == "1.0.2").unwrap_or(CURRENT_VERSION), &latest_version),
++        update_available: is_newer(CURRENT_VERSION.strip_suffix("-rc.3").filter(|base| *base == "1.0.2").unwrap_or(CURRENT_VERSION), &latest_version),
          latest_version,
          release_name: release
              .name
