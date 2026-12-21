@@ -133,4 +133,4 @@
 +            }
              staged.push((stage(&dest, bytes)?, dest, bytes));
          }
-         let canonical = root.join("vodka-launcher.exe");
+         let canonical = root.join("Neseed.exe");
