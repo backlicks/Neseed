@@ -50,7 +50,7 @@
          </nav>
          <div class="grow" data-tauri-drag-region></div>
 -        <div class="rail-links"><button type="button" id="ns-open" title="Инструкция и рекомендации" aria-label="Инструкция и рекомендации">?</button>
-+        <div class="rail-links"><button id="ne-launch" type="button" title="Оптимизация · Smart · Boost · Studio" aria-label="Neseed Performance">⚡</button><button type="button" id="ns-open" title="Инструкция и рекомендации" aria-label="Инструкция и рекомендации">?</button>
++        <div class="rail-links"><button id="ne-launch" type="button" title="Оптимизация · Smart · Boost · Studio" aria-label="Neseed Performance"><svg aria-hidden="true" focusable="false" width="21" height="21" viewBox="0 0 24 24"><path fill="currentColor" d="M13.3 1.8 3.8 13h6.8l-1.1 9.2L20.2 9.6h-7.9z"/></svg></button><button type="button" id="ns-open" title="Инструкция и рекомендации" aria-label="Инструкция и рекомендации"><svg aria-hidden="true" focusable="false" width="21" height="21" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" d="M7.8 8a4.2 4.2 0 1 1 6.35 3.6C12.8 12.4 12 13 12 15"/><circle cx="12" cy="19.3" r="1.45" fill="currentColor"/></svg></button>
            <button type="button" class="rail-link fluxer" data-action="open-link" data-link="fluxer" aria-label="${tx('Join Fluxer')}" title="${tx('Join the VODKA server on Fluxer')}">
              <span class="rail-link-icon">${icons.fluxer}</span>
              <span class="rail-link-text"><strong>${tx('Join Fluxer')}</strong><small>${tx('VODKA community')}</small></span>

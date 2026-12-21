@@ -73,3 +73,18 @@ html[data-wall=live] #app .app-frame{background:radial-gradient(ellipse at 24% 3
 html[data-wall=photo] #app .app-frame{background:linear-gradient(color-mix(in srgb,var(--bg) 75%,transparent),color-mix(in srgb,var(--bg) 86%,transparent)),var(--ns-photo) center/cover}
 html:is([data-wall=live],[data-wall=photo]) #app :is(.top,.ne-health>div,.actionbar){backdrop-filter:blur(16px) saturate(135%);background:color-mix(in srgb,var(--bg) 62%,transparent)}
 @media(prefers-reduced-motion:no-preference){html[data-wall=live] #app .app-frame{animation:nsSky 19s ease-in-out infinite alternate}@keyframes nsSky{to{background-position:100% 100%}}}
+
+/* Explicit icon boxes avoid text metrics and missing emoji fonts in WebView2. */
+#app .top .rail-links :is(#ne-launch,#ns-open){
+  display:grid;place-items:center;box-sizing:border-box;flex:0 0 34px;
+  width:34px;height:34px;min-width:34px;min-height:34px;padding:0;
+  margin:0;line-height:1;background:var(--surface,#14203a);
+  color:var(--fg,#fff);border:1px solid var(--border-strong,#3475cd);
+  border-radius:11px;cursor:pointer
+}
+#app .top .rail-links :is(#ne-launch,#ns-open) svg{
+  display:block;width:21px;height:21px;pointer-events:none;transform:none
+}
+#app .top .rail-links :is(#ne-launch,#ns-open):is(:hover,:focus-visible){
+  background:var(--accent,#296fff);color:var(--accent-fg,#fff)
+}
